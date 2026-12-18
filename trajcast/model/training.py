@@ -1,6 +1,7 @@
 import glob
 import logging
 import os
+import time
 from datetime import datetime
 from typing import Dict, Optional
 
@@ -58,6 +59,7 @@ class Trainer:
         "checkpoint_settings",
         "tensorboard_settings",
         "model_type",
+        "wandb_settings",
     ]
 
     def __init__(self, config: Dict):
@@ -226,6 +228,16 @@ class Trainer:
 
         else:
             print("Please provide tensorboard settings with path to validation set.")
+
+        # optional wandb logging
+        self.wandb_settings = train_config.get("wandb_settings")
+        self.wandb_run = None
+        if self.wandb_settings:
+            import wandb
+
+            wandb_kwargs = dict(self.wandb_settings)
+            wandb_kwargs.setdefault("config", self.config)
+            self.wandb_run = wandb.init(**wandb_kwargs)
 
     @classmethod
     def build_from_yaml(cls, filename: str):
@@ -430,10 +442,12 @@ class Trainer:
 
         epoch = start_epoch
         loss_val = 0.0
+        train_start = time.time()
 
         os.makedirs(self.checkpoint_settings["root"], exist_ok=True)
 
         while epoch < self.num_epochs:
+            epoch_start = time.time()
 
             loss_train, maes_train = self._train_epoch(data_loader)
 
@@ -449,6 +463,7 @@ class Trainer:
                 lr=lr_rate,
                 maes=maes_train,
             )
+            epoch_time = time.time() - epoch_start
 
             # if scheduler is set update learning rate
             if lr_scheduler:
@@ -456,8 +471,28 @@ class Trainer:
 
             # report loss
             logging.info(
-                f"Epoch {epoch}: train_loss={loss_train}; \t val_loss={loss_val}."
+                f"Epoch {epoch}: train_loss={loss_train}; \t val_loss={loss_val}; "
+                f"time={epoch_time:.2f}s."
             )
+
+            if self.wandb_run is not None:
+                import wandb
+
+                log_dict = {
+                    "train/loss": float(loss_train),
+                    "lr": float(lr_rate),
+                    "epoch_time_s": epoch_time,
+                    "epoch": epoch,
+                }
+                for key, value in (maes_train or {}).items():
+                    log_dict[f"train/mae_{key}"] = float(value)
+                if loss_val is not None:
+                    log_dict["val/loss"] = float(loss_val)
+                val_maes = getattr(self.tensorboard, "last_validation_maes", None)
+                if val_maes:
+                    for key, value in val_maes.items():
+                        log_dict[f"val/mae_{key}"] = float(value)
+                wandb.log(log_dict, step=epoch)
 
             # In the first epoch and checkpoint has no best_loss
             if epoch == start_epoch and not best_loss:
@@ -501,3 +536,13 @@ class Trainer:
         path_to_model = os.path.join(os.path.dirname(log_dir), "model_params.pt")
         torch.save(self.model.state_dict(), path_to_model)
         logging.info(f"Final model saved to {path_to_model}.")
+
+        if self.wandb_run is not None:
+            import wandb
+
+            wandb.summary["num_parameters"] = n_params
+            wandb.summary["training_time_s"] = time.time() - train_start
+            wandb.summary["final_model_path"] = path_to_model
+            wandb.summary["best_loss"] = float(best_loss) if best_loss is not None else None
+            wandb.finish()
+            self.wandb_run = None
