@@ -175,4 +175,132 @@ Code: [`trajcast/model/models.py:170-194`](../../../trajcast/model/models.py#L17
 [`trajcast/data/_types.py:58-61`](../../../trajcast/data/_types.py#L58-L61),
 [`trajcast/model/forecast.py:552-566`](../../../trajcast/model/forecast.py#L552-L566).
 
+### Embedding layers
+
+The `_encoding` sequential of `EfficientTrajCastModel` runs `Normalization`,
+`AtomTypeEncoding`, `EdgeLengthEncoding`, `VelocityNormEncoding`, `SHEdgeVectors`, and
+`SHVelVectors` in that order.
+Code: [`trajcast/model/models.py:286-295`](../../../trajcast/model/models.py#L286-L295).
+
+#### Atom-type encoding
+
+Each atom type index is mapped to a one-hot scalar vector:
+
+$$
+\mathbf{q}_i = \operatorname{onehot}(z_i; Z) \in \{0,1\}^{Z},
+\qquad q_{i,b} = \delta_{b,z_i}, \quad b\in\{0,\dots,Z-1\}.
+$$
+
+Input: `atom_types` `z_i` `[N,1]` (integer indices); output: `atom_type_embedding`
+`q_i` `[N,Z]` with irreps `Z x 0e`.
+Code: [`trajcast/nn/_encoding.py:51-62`](../../../trajcast/nn/_encoding.py#L51-L62),
+[`trajcast/model/models.py:234-238`](../../../trajcast/model/models.py#L234-L238).
+
+#### Edge-length radial basis and cutoff
+
+Edge lengths are expanded with trainable Bessel functions
+
+$$
+B_{ij,k} = \frac{2}{r_{\mathrm{cut}}}\,
+\frac{\sin\!\left(\rho_k\, r_{ij} / r_{\mathrm{cut}}\right)}{r_{ij} + \epsilon},
+\qquad k = 1,\dots,R_e,\; \epsilon = 10^{-5},
+$$
+
+where `rho_k` (`bessel_roots`) is initialized to `k*pi` and is a learnable parameter.
+Input: `edge_lengths` `r_ij` `[M,1]`; output: Bessel basis `[M,R_e]`.
+Code: [`trajcast/nn/_radial_basis.py:61-85`](../../../trajcast/nn/_radial_basis.py#L61-L85),
+[`trajcast/model/models.py:239-252`](../../../trajcast/model/models.py#L239-L252).
+
+The polynomial cutoff uses `x_ij = r_ij / r_cut`:
+
+$$
+f_{\mathrm{cut}}(r_{ij}) =
+\left[
+1 - \frac{(p+1)(p+2)}{2}x_{ij}^{p}
++ p(p+2)x_{ij}^{p+1}
+- \frac{p(p+1)}{2}x_{ij}^{p+2}
+\right]\mathbf{1}_{x_{ij}<1}.
+$$
+
+Input: `edge_lengths` `r_ij` `[M,1]` (and cutoff `r_cut`, power `p`); output: cutoff
+factor `[M,1]`.
+Code: [`trajcast/nn/_cutoff_functions.py:10-48`](../../../trajcast/nn/_cutoff_functions.py#L10-L48).
+
+The edge-length embedding multiplies the basis by the cutoff:
+
+$$
+\mathbf{e}^{\mathrm{len}}_{ij} = f_{\mathrm{cut}}(r_{ij})\,\mathbf{B}_{ij}
+  \in \mathbb{R}^{R_e}.
+$$
+
+Input: `edge_lengths` `[M,1]`; output: `edge_lengths_embedding` `[M,R_e]` with irreps
+`R_e x 0e`.
+Code: [`trajcast/nn/_encoding.py:97-106`](../../../trajcast/nn/_encoding.py#L97-L106),
+[`trajcast/model/models.py:239-252`](../../../trajcast/model/models.py#L239-L252).
+
+#### Velocity-magnitude encoding
+
+The per-atom speed `v_i = ||v_i||_2` is expanded in `R_v` Gaussian functions placed on
+`[0, v_max]`:
+
+$$
+\phi_m(v_i) = \frac{\sqrt{R_v}}{1.12}
+\exp\!\left[-\left(\frac{v_i - c_m}{\Delta v}\right)^2\right],
+\qquad
+c_m = m\,\Delta v,
+\qquad
+\Delta v = \frac{v_{\max}}{R_v+1},
+\qquad m = 1,\dots,R_v.
+$$
+
+Input: `velocities` `[N,3]` (norm taken in `ElementBasedNormEncoding.forward`); output:
+Gaussian basis `[N,R_v]`.
+Code: [`trajcast/nn/_encoding.py:165-172`](../../../trajcast/nn/_encoding.py#L165-L172),
+[`trajcast/nn/_radial_basis.py:39-50`](../../../trajcast/nn/_radial_basis.py#L39-L50),
+[`trajcast/model/models.py:254-268`](../../../trajcast/model/models.py#L254-L268).
+
+A fully connected tensor product then mixes the Gaussian basis with the species one-hot
+vector, using a learnable weight tensor `W_vel` of shape `[R_v,Z,R_v]` and e3nn path
+normalization `1/sqrt(R_v*Z)`:
+
+$$
+\mathbf{u}_i
+= \frac{1}{\sqrt{R_v Z}}
+  \sum_{m=1}^{R_v}\sum_{b=1}^{Z}
+  \mathbf{W}^{\mathrm{vel}}_{m,b,:}\,\phi_m(v_i)\,q_{i,b}
+= \frac{1}{\sqrt{R_v Z}}
+  \sum_{m=1}^{R_v}\mathbf{W}^{\mathrm{vel}}_{m,z_i,:}\,\phi_m(v_i)
+\in \mathbb{R}^{R_v}.
+$$
+
+Input: Gaussian basis `[N,R_v]` (irreps `R_v x 0e`) and `atom_type_embedding` `[N,Z]`
+(irreps `Z x 0e`); output: `velocities_norm_embedding` `u_i` `[N,R_v]` (irreps `R_v x
+0e`). This implements the element-conditioned encoding of the paper's equation (1),
+with the bilinear species/output indices of the implementation.
+Code: [`trajcast/nn/_encoding.py:156-180`](../../../trajcast/nn/_encoding.py#L156-L180),
+[`trajcast/model/models.py:254-268`](../../../trajcast/model/models.py#L254-L268).
+
+#### Spherical harmonics of edge and velocity directions
+
+Edge vectors and velocity vectors are projected onto the unit sphere and expanded in
+spherical harmonics up to order `L`:
+
+$$
+\mathbf{Y}(\hat{\mathbf{x}})
+= \bigoplus_{l=0}^{L}\mathbf{Y}^{(l)}(\hat{\mathbf{x}})
+\in \mathbb{R}^{(L+1)^2},
+\qquad
+\text{irreps } \bigoplus_{l=0}^{L} 1\times(l,(-1)^l),
+$$
+
+using e3nn `spherical_harmonics(..., normalize=True, normalization="component")`, so that
+`||Y(l)(x_hat)||_2^2 = 2l+1` for a unit vector. For `L=2` the irreps are
+`1x0e+1x1o+1x2e` and the dimension is `9`.
+Input (edge): `edge_vectors` `[M,3]`; output: `sh_embedding_edge_vectors`
+`[M,(L+1)^2]`.
+Input (velocity): `velocities` `[N,3]`; output: `sh_embedding_velocities`
+`[N,(L+1)^2]`.
+Code: [`trajcast/nn/_encoding.py:277-292`](../../../trajcast/nn/_encoding.py#L277-L292),
+[`trajcast/model/models.py:269-284`](../../../trajcast/model/models.py#L269-L284).
+
 </details>
