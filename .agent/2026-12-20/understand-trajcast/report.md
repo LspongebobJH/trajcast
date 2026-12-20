@@ -875,39 +875,69 @@ output with `self._transpose_output` (`models.py:190-191`), and the wrapped oper
 are in `trajcast/nn/_wrapper_ops.py:168-371`. Cuequivariance was unavailable when the
 shape probe was run, so all verified shapes use `o3_backend="e3nn"`.
 
-### Architecture diagrams
+### Information flow
 
-Overall one-step prediction and rollout flow:
-
-```mermaid
-flowchart LR
-  A["Atomic graph: positions, atom types, velocities"] --> B["Edge vectors and lengths"]
-  B --> C["Embeddings: atom types, edge lengths, velocity magnitudes, spherical harmonics"]
-  C --> D["Initial node features and LinearInit"]
-  D --> E["K residual conditioned message-passing layers"]
-  E --> F["Linear compression and readout"]
-  F --> G["Momentum conservation"]
-  G --> H["Normalized displacement and updated velocity"]
-  H -->|"rollout with optional thermostat"| A
-```
-
-One residual conditioned message-passing layer:
+The diagram follows only input features and learnable embeddings, vectors, and
+features. Intermediate quantities such as tensor-product weights, pooled messages,
+gate scalars, and residuals are omitted; arrow labels give the processing that
+produces the target feature from its inputs.
 
 ```mermaid
-flowchart TD
-  N0["Node features h(k)"] --> EDGE_TP["Edge tensor product with edge spherical harmonics"]
-  EL["Edge length embedding"] --> EDGE_MLP["Edge weight MLP"] --> EDGE_TP
-  EDGE_TP --> POOL["Sum over neighbors and divide by N_bar"]
-  POOL --> CONTRACT["Linear contraction"]
-  CONTRACT --> VEL_TP["Velocity tensor product with velocity spherical harmonics"]
-  VN["Velocity norm embedding"] --> VEL_MLP["Velocity weight MLP"] --> VEL_TP
-  VEL_TP --> LIN_UPD["Linear update"]
-  LIN_UPD --> GATE["Gated non-linearity"]
-  N0 --> RES["Species-conditioned residual tensor product"]
-  SP["Species one-hot"] --> RES
-  GATE --> ADD["Add residual and divide by sqrt(2)"]
-  RES --> ADD
-  ADD --> N1["Node features h(k+1)"]
+flowchart TB
+  subgraph INPUT["Input features"]
+    POS["positions r"]
+    EDGE["edge_index, shifts"]
+    Z["atom types z"]
+    V["velocities v"]
+    MASS["masses m"]
+  end
+
+  subgraph EMBED["Embeddings, vectors, and features"]
+    RIJ["edge_vectors r_ij"]
+    RLEN["edge_lengths r_ij"]
+    Q["atom_type_embedding q"]
+    ELEN["edge_lengths_embedding e_len"]
+    SHEDGE["sh_embedding_edge_vectors Y(r_hat)"]
+    UVEL["velocities_norm_embedding u"]
+    SHVEL["sh_embedding_velocities Y(v_hat)"]
+    HRAW["raw node_features h_raw"]
+    H0["node_features h^(0)"]
+    HK["node_features h^(K)"]
+    C["compressed feature c"]
+    TARGET["target: displacement and velocity"]
+    OUT["corrected target"]
+  end
+
+  MP["ResidualConditionedMessagePassingLayer (K layers)"]
+  CONS["ConservationLayer"]
+
+  POS -->|"r_ij = r_j - r_i + shift"| RIJ
+  EDGE -->|"r_ij = r_j - r_i + shift"| RIJ
+  RIJ -->|"r_len = L2_norm(r_ij)"| RLEN
+  RLEN -->|"e_len = Bessel(r_len) * polynomial_cutoff(r_len)"| ELEN
+  RIJ -->|"Y_edge = spherical_harmonics(r_hat)"| SHEDGE
+  Z -->|"q = one_hot(z)"| Q
+  V -->|"u = FCTP(phi_Gaussian(norm(v)), q)"| UVEL
+  Q -->|"species weights"| UVEL
+  V -->|"Y_vel = spherical_harmonics(v_hat)"| SHVEL
+  Q -->|"concatenate"| HRAW
+  UVEL -->|"concatenate"| HRAW
+  SHVEL -->|"concatenate (drop l=0)"| HRAW
+  HRAW -->|"h0 = LinearInit(h_raw)"| H0
+  H0 --> MP
+  ELEN --> MP
+  SHEDGE --> MP
+  UVEL --> MP
+  SHVEL --> MP
+  Q --> MP
+  MP -->|"h^(K) = MP_layers(h^(0), e_len, Y_edge, u, Y_vel, q)"| HK
+  HK -->|"c = LinearCompression(h^(K))"| C
+  C -->|"target = LinearReadOut(c)"| TARGET
+  TARGET --> CONS
+  POS --> CONS
+  V --> CONS
+  MASS --> CONS
+  CONS -->|"out = ConservationLayer(target, r, v, m)"| OUT
 ```
 
 ### Shape and irreps for the reference configuration
