@@ -605,4 +605,137 @@ Input: gated update `[N,D_out]` and residual `[N,D_out]`; output: next
 `node_features` `[N,D_out]` (reference `[N,1152]`).
 Code: [`trajcast/nn/_message_passing.py:439-444`](../../../trajcast/nn/_message_passing.py#L439-L444).
 
+### Readout and momentum conservation
+
+#### Readout linear layers
+
+After the last message-passing layer, the final node features
+`h^(K)_i` (`[N,1152]` for the reference configuration) are compressed to `C/4`
+vector channels (`(C/4) x 1o`), keeping only the vector (`1o`) block of the final
+features:
+
+$$
+\mathbf{c}_i
+= \mathbf{W}_{\mathrm{comp}}\,\big[\mathbf{h}^{(K)}_i\big]_{1o}
+\in \mathbb{R}^{3C/4},
+\qquad
+\mathrm{irreps\ out} = (C/4)\times 1o.
+$$
+
+Input: `node_features` `[N,2C(L+1)^2]` (reference `[N,1152]`, irreps
+`64x0o+64x0e+64x1o+64x1e+64x2o+64x2e`); output: compressed feature `[N,3C/4]`
+(reference `[N,48]`, irreps `16x1o`).
+Code: [`trajcast/model/models.py:360-369`](../../../trajcast/model/models.py#L360-L369),
+[`trajcast/nn/_tensor_self_interactions.py:65-75`](../../../trajcast/nn/_tensor_self_interactions.py#L65-L75),
+[`trajcast/nn/_wrapper_ops.py:190-229`](../../../trajcast/nn/_wrapper_ops.py#L190-L229).
+
+The readout linear layer maps the compressed vector channels to the two predicted
+vector fields:
+
+$$
+\mathbf{y}^{\mathrm{pred}}_i
+= \mathbf{W}_{\mathrm{readout}}\,\mathbf{c}_i
+= \big[\,\widehat{\Delta\mathbf{r}}_i,\; \hat{\mathbf{v}}_i\,\big]
+\in \mathbb{R}^{6},
+\qquad
+\mathrm{irreps\ out} = 2\times 1o.
+$$
+
+Input: compressed feature `[N,3C/4]` (reference `[N,48]`, irreps `16x1o`); output:
+`target` `[N,6]` (irreps `2x1o`: first three columns are normalized displacement,
+last three are normalized update velocity).
+Code: [`trajcast/model/models.py:371-377`](../../../trajcast/model/models.py#L371-L377),
+[`trajcast/model/models.py:51-65`](../../../trajcast/model/models.py#L51-L65),
+[`trajcast/data/_types.py:58-61`](../../../trajcast/data/_types.py#L58-L61),
+[`trajcast/model/forecast.py:556-566`](../../../trajcast/model/forecast.py#L556-L566).
+
+#### Momentum conservation
+
+`ConservationLayer` is constructed with `disp_norm_const = s_d` and
+`vel_norm_const = s_v` (from `rms_targets`), optional `conserve_ang_mom`, and optional
+`net_lin_mom` / `net_ang_mom` buffers (shape `[3]` when set, empty otherwise). It first
+restores physical velocity units from the normalized velocity prediction:
+
+$$
+\tilde{\mathbf{v}}_i = s_v\,\hat{\mathbf{v}}_i \in \mathbb{R}^{3}.
+$$
+
+Input: normalized velocity `[N,3]`; output: physical-unit velocity `[N,3]`.
+Code: [`trajcast/nn/modules.py:97-110`](../../../trajcast/nn/modules.py#L97-L110),
+[`trajcast/nn/modules.py:251-255`](../../../trajcast/nn/modules.py#L251-L255),
+[`trajcast/model/models.py:379-392`](../../../trajcast/model/models.py#L379-L392).
+
+Linear momentum and center-of-mass displacement are corrected per graph:
+
+$$
+\begin{aligned}
+\mathbf{P}^{\mathrm{out}} &= \sum_i m_i \tilde{\mathbf{v}}_i, &
+\mathbf{P}^{\mathrm{in}} &=
+\begin{cases}
+\text{net\_lin\_mom}, & \text{if buffer is non-empty},\\
+\sum_i m_i \mathbf{v}_i, & \text{otherwise},
+\end{cases}\\
+\Delta\mathbf{v}_{\mathrm{lin}} &= \frac{\mathbf{P}^{\mathrm{in}}-\mathbf{P}^{\mathrm{out}}}{M_{\mathrm{tot}}}, &
+\mathbf{v}^{\mathrm{lin}}_i &= \tilde{\mathbf{v}}_i + \Delta\mathbf{v}_{\mathrm{lin}},\\
+\widehat{\Delta\mathbf{r}}_i &\leftarrow \widehat{\Delta\mathbf{r}}_i
+- \frac{1}{M_{\mathrm{tot}}}\sum_j m_j \widehat{\Delta\mathbf{r}}_j
+\quad\text{if }\mathbf{P}^{\mathrm{in}}=\mathbf{0}.
+\end{aligned}
+$$
+
+Input: unnormalized velocity `[N,3]`, input velocity `v_i` `[N,3]`, masses `m_i`
+`[N,1]`, total mass per graph, optional net momentum `[3]`; output: corrected
+velocity `[N,3]` and corrected normalized displacement `[N,3]`. In batched mode the
+sums use `data.batch` scatter sums per graph and `data.ptr` sizes from the total-mass
+batch vector.
+Code: [`trajcast/nn/modules.py:247-303`](../../../trajcast/nn/modules.py#L247-L303)
+(batch branch 256-282, single-graph branch 283-301), and
+[`trajcast/data/atomic_graph.py:149-155`](../../../trajcast/data/atomic_graph.py#L149-L155)
+for input graph fields.
+
+If `conserve_ang_mom` is enabled, positions are first advanced with the normalized
+displacement and angular momentum is conserved about the new center of mass:
+
+$$
+\begin{aligned}
+\mathbf{r}'_i &= \mathbf{r}_i + s_d\,\widehat{\Delta\mathbf{r}}_i, &
+\mathbf{r}'_{\mathrm{COM}} &= \frac{\sum_j m_j \mathbf{r}'_j}{M_{\mathrm{tot}}}, &
+\mathbf{d}_i &= \mathbf{r}'_i - \mathbf{r}'_{\mathrm{COM}},\\
+\mathbf{L}^{\mathrm{out}} &= \sum_i \mathbf{d}_i \times (m_i \mathbf{v}^{\mathrm{lin}}_i), &
+\mathbf{L}^{\mathrm{in}} &=
+\begin{cases}
+\text{net\_ang\_mom}, & \text{if buffer is non-empty},\\
+\sum_i (\mathbf{r}_i-\mathbf{r}_{\mathrm{COM}})\times(m_i\mathbf{v}_i), & \text{otherwise},
+\end{cases}\\
+\mathbf{I} &= \sum_i m_i\big(\lVert\mathbf{d}_i\rVert_2^2\,\mathbf{I}_3 - \mathbf{d}_i\mathbf{d}_i^\top\big), &
+\boldsymbol{\omega} &= \mathbf{I}^{-1}(\mathbf{L}^{\mathrm{in}}-\mathbf{L}^{\mathrm{out}}), &
+\Delta\mathbf{v}^{\mathrm{ang}}_i &= \boldsymbol{\omega}\times\mathbf{d}_i,\\
+\mathbf{v}''_i &= \mathbf{v}^{\mathrm{lin}}_i + \Delta\mathbf{v}^{\mathrm{ang}}_i.
+\end{aligned}
+$$
+
+Input: positions `[N,3]`, corrected normalized displacement `[N,3]`, corrected velocity
+`[N,3]`, input velocities `[N,3]`, masses `[N,1]`, optional net angular momentum `[3]`;
+intermediate shapes: `r'_i`, `d_i`, `v''_i` `[N,3]`, `L_out`, `L_in`, `omega`
+`[B,3]` (or `[3]` for a single graph), `I` `[B,3,3]` (or `[3,3]`); output: final
+physical velocity `[N,3]`.
+Code: [`trajcast/nn/modules.py:131-245`](../../../trajcast/nn/modules.py#L131-L245)
+(batch branch 156-221, single-graph branch 222-243),
+[`trajcast/utils/atomic_computes.py:202-231`](../../../trajcast/utils/atomic_computes.py#L202-L231).
+
+Finally the corrected velocity is converted back to normalized units (always divided
+by `s_v`; the displacement slice remains normalized):
+
+$$
+\mathbf{v}^{\mathrm{out}}_i = \frac{\mathbf{v}''_i}{s_v}
+\quad\text{(or }\frac{\mathbf{v}^{\mathrm{lin}}_i}{s_v}\text{ if angular conservation is off)},
+\qquad
+\mathrm{target}_i = \big[\,\widehat{\Delta\mathbf{r}}^{\mathrm{corr}}_i,\;\mathbf{v}^{\mathrm{out}}_i\,\big].
+$$
+
+Input: final physical velocity `[N,3]` and corrected normalized displacement `[N,3]`;
+output: `target` `[N,6]` with irreps `2x1o`.
+Code: [`trajcast/nn/modules.py:119-129`](../../../trajcast/nn/modules.py#L119-L129),
+[`trajcast/model/models.py:190-194`](../../../trajcast/model/models.py#L190-L194).
+
 </details>
