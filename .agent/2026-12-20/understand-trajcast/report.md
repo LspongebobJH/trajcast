@@ -109,11 +109,11 @@ edge vectors and lengths from positions, edge indices, and periodic shifts. For 
 directed edge from receiver `i = edge_index[0]` to sender `j = edge_index[1]`, with
 periodic cell shift `s_ij`, the edge vector, length, and unit direction are
 
-$$
+\[
 \mathbf{r}_{ij} = \mathbf{r}_j - \mathbf{r}_i + \mathbf{s}_{ij}, \qquad
 r_{ij} = \lVert \mathbf{r}_{ij} \rVert_2, \qquad
 \hat{\mathbf{r}}_{ij} = \frac{\mathbf{r}_{ij}}{r_{ij}} .
-$$
+\]
 
 Input: `pos` `[N,3]`, `edge_index` `[2,M]`, `shifts` `[M,3]`; output: `edge_vectors`
 `[M,3]`, `edge_lengths` `[M,1]`, unit direction `[M,3]`.
@@ -122,9 +122,9 @@ Code: [`trajcast/data/atomic_graph.py:149-155`](../../../trajcast/data/atomic_gr
 
 Edges are the ordered pairs inside the cutoff radius,
 
-$$
+\[
 \mathcal{E} = \{(i,j) : r_{ij} < r_{\mathrm{cut}}\},
-$$
+\]
 
 Input: positions `[N,3]`, cutoff `r_cut`, cell/PBC; output: `edge_index` `[2,M]` and
 `shifts` `[M,3]`. The non-periodic path uses `torch_cluster.radius_graph` and the
@@ -137,13 +137,13 @@ The model predicts normalized targets. `NormalizationLayer` is the first layer o
 `displacements` (`y^{(d)}_i = Delta r_i`) and `update_velocities` (`y^{(v)}_i = v'_i`),
 it overwrites them in place with
 
-$$
+\[
 \widehat{\mathbf{y}}^{(f)}_i = \frac{\mathbf{y}^{(f)}_i - \mu_f}{s_f},
 \qquad
 s_f = \sqrt{\frac{1}{3|\mathcal{D}|}\sum_{a\in\mathcal{D}}\lVert \mathbf{y}^{(f)}_a \rVert_2^2},
 \qquad \mu_f = 0,
 \qquad f\in\{d,v\}.
-$$
+\]
 
 Input: target fields `displacements` `[N,3]` and `update_velocities` `[N,3]` (and
 precomputed scales `rms_targets`); output: normalized target fields `[N,3]` each. The
@@ -160,11 +160,11 @@ Code: [`trajcast/nn/_normalization.py:53-66`](../../../trajcast/nn/_normalizatio
 
 The one-step model contract is
 
-$$
+\[
 F_\theta\big(\{\mathbf{r}_i\},\{\mathbf{v}_i\},\{z_i\}\big)
   = \big[\,\widehat{\Delta\mathbf{r}}_i,\; \hat{\mathbf{v}}_i\,\big]
   \in \mathbb{R}^{N\times 6},
-$$
+\]
 
 Input: `pos` `[N,3]`, `velocities` `[N,3]`, `atom_types` `[N,1]`; output: `target`
 `[N,6]` with irreps `2x1o` (columns `0:3` are the normalized displacement and columns
@@ -186,10 +186,10 @@ Code: [`trajcast/model/models.py:286-295`](../../../trajcast/model/models.py#L28
 
 Each atom type index is mapped to a one-hot scalar vector:
 
-$$
+\[
 \mathbf{q}_i = \operatorname{onehot}(z_i; Z) \in \{0,1\}^{Z},
 \qquad q_{i,b} = \delta_{b,z_i}, \quad b\in\{0,\dots,Z-1\}.
-$$
+\]
 
 Input: `atom_types` `z_i` `[N,1]` (integer indices); output: `atom_type_embedding`
 `q_i` `[N,Z]` with irreps `Z x 0e`.
@@ -200,11 +200,11 @@ Code: [`trajcast/nn/_encoding.py:51-62`](../../../trajcast/nn/_encoding.py#L51-L
 
 Edge lengths are expanded with trainable Bessel functions
 
-$$
+\[
 B_{ij,k} = \frac{2}{r_{\mathrm{cut}}}\,
 \frac{\sin\!\left(\rho_k\, r_{ij} / r_{\mathrm{cut}}\right)}{r_{ij} + \epsilon},
 \qquad k = 1,\dots,R_e,\; \epsilon = 10^{-5},
-$$
+\]
 
 where `rho_k` (`bessel_roots`) is initialized to `k*pi` and is a learnable parameter.
 Input: `edge_lengths` `r_ij` `[M,1]`; output: Bessel basis `[M,R_e]`.
@@ -213,14 +213,14 @@ Code: [`trajcast/nn/_radial_basis.py:61-85`](../../../trajcast/nn/_radial_basis.
 
 The polynomial cutoff uses `x_ij = r_ij / r_cut`:
 
-$$
+\[
 f_{\mathrm{cut}}(r_{ij}) =
 \left[
 1 - \frac{(p+1)(p+2)}{2}x_{ij}^{p}
 + p(p+2)x_{ij}^{p+1}
 - \frac{p(p+1)}{2}x_{ij}^{p+2}
 \right]\mathbf{1}_{x_{ij}<1}.
-$$
+\]
 
 Input: `edge_lengths` `r_ij` `[M,1]` (and cutoff `r_cut`, power `p`); output: cutoff
 factor `[M,1]`.
@@ -228,10 +228,10 @@ Code: [`trajcast/nn/_cutoff_functions.py:10-48`](../../../trajcast/nn/_cutoff_fu
 
 The edge-length embedding multiplies the basis by the cutoff:
 
-$$
+\[
 \mathbf{e}^{\mathrm{len}}_{ij} = f_{\mathrm{cut}}(r_{ij})\,\mathbf{B}_{ij}
   \in \mathbb{R}^{R_e}.
-$$
+\]
 
 Input: `edge_lengths` `[M,1]`; output: `edge_lengths_embedding` `[M,R_e]` with irreps
 `R_e x 0e`.
@@ -243,7 +243,7 @@ Code: [`trajcast/nn/_encoding.py:97-106`](../../../trajcast/nn/_encoding.py#L97-
 The per-atom speed `v_i = ||v_i||_2` is expanded in `R_v` Gaussian functions placed on
 `[0, v_max]`:
 
-$$
+\[
 \phi_m(v_i) = \frac{\sqrt{R_v}}{1.12}
 \exp\!\left[-\left(\frac{v_i - c_m}{\Delta v}\right)^2\right],
 \qquad
@@ -251,7 +251,7 @@ c_m = m\,\Delta v,
 \qquad
 \Delta v = \frac{v_{\max}}{R_v+1},
 \qquad m = 1,\dots,R_v.
-$$
+\]
 
 Input: `velocities` `[N,3]` (norm taken in `ElementBasedNormEncoding.forward`); output:
 Gaussian basis `[N,R_v]`.
@@ -263,7 +263,7 @@ A fully connected tensor product then mixes the Gaussian basis with the species 
 vector, using a learnable weight tensor `W_vel` of shape `[R_v,Z,R_v]` and e3nn path
 normalization `1/sqrt(R_v*Z)`:
 
-$$
+\[
 \mathbf{u}_i
 = \frac{1}{\sqrt{R_v Z}}
   \sum_{m=1}^{R_v}\sum_{b=1}^{Z}
@@ -271,7 +271,7 @@ $$
 = \frac{1}{\sqrt{R_v Z}}
   \sum_{m=1}^{R_v}\mathbf{W}^{\mathrm{vel}}_{m,z_i,:}\,\phi_m(v_i)
 \in \mathbb{R}^{R_v}.
-$$
+\]
 
 Input: Gaussian basis `[N,R_v]` (irreps `R_v x 0e`) and `atom_type_embedding` `[N,Z]`
 (irreps `Z x 0e`); output: `velocities_norm_embedding` `u_i` `[N,R_v]` (irreps `R_v x
@@ -285,13 +285,13 @@ Code: [`trajcast/nn/_encoding.py:156-180`](../../../trajcast/nn/_encoding.py#L15
 Edge vectors and velocity vectors are projected onto the unit sphere and expanded in
 spherical harmonics up to order `L`:
 
-$$
+\[
 \mathbf{Y}(\hat{\mathbf{x}})
 = \bigoplus_{l=0}^{L}\mathbf{Y}^{(l)}(\hat{\mathbf{x}})
 \in \mathbb{R}^{(L+1)^2},
 \qquad
 \text{irreps } \bigoplus_{l=0}^{L} 1\times(l,(-1)^l),
-$$
+\]
 
 using e3nn `spherical_harmonics(..., normalize=True, normalization="component")`, so that
 `||Y(l)(x_hat)||_2^2 = 2l+1` for a unit vector. For `L=2` the irreps are
@@ -309,11 +309,11 @@ Code: [`trajcast/nn/_encoding.py:277-292`](../../../trajcast/nn/_encoding.py#L27
 element-based velocity-magnitude encoding, and the velocity spherical harmonics with the
 `l=0` component removed:
 
-$$
+\[
 \mathbf{h}^{(0,\mathrm{raw})}_i
 = \mathbf{q}_i \;\|\; \mathbf{u}_i \;\|\; \mathbf{Y}(\hat{\mathbf{v}}_i)_{1:}
 \in \mathbb{R}^{\,Z + R_v + (L+1)^2 - 1}.
-$$
+\]
 
 Input: `atom_type_embedding` `[N,Z]` (irreps `Z x 0e`),
 `velocities_norm_embedding` `[N,R_v]` (irreps `R_v x 0e`),
@@ -329,13 +329,13 @@ Code: [`trajcast/model/models.py:175-186`](../../../trajcast/model/models.py#L17
 `LinearInit` then mixes feature channels of identical irreps into `C` channels per
 spherical-harmonic irrep:
 
-$$
+\[
 \mathbf{h}^{(0)}_i
 = \mathbf{W}^{(0)}_{\mathrm{init}}\,\mathbf{h}^{(0,\mathrm{raw})}_i
 \in \mathbb{R}^{\,C(L+1)^2},
 \qquad
 \mathrm{irreps\ out} = \bigoplus_{l=0}^{L} C\times(l,(-1)^l).
-$$
+\]
 
 Input: raw `node_features`
 `[N, Z+R_v+(L+1)^2-1]` (irreps
@@ -371,13 +371,13 @@ and the stack is built at
 The edge-length embedding is passed through a per-edge MLP to produce the weights of
 the edge depthwise tensor product:
 
-$$
+\[
 \mathbf{w}^{(k,e)}_{ij}
 = \mathrm{MLP}^{(k)}_e\big(\mathbf{e}^{\mathrm{len}}_{ij}\big)
 \in \mathbb{R}^{P^{(k)}_e},
 \qquad
 P^{(k)}_e = C \, N^{(k)}_{\mathrm{paths},e}.
-$$
+\]
 
 Input: `edge_lengths_embedding` `[M,R_e]`; output: weights `[M,P_e]`. The MLP is a
 `FullyConnectedNet` `[R_e, 64, 64, 64, P_e]` with `SiLU` activations in the reference
@@ -392,7 +392,7 @@ Code: [`trajcast/nn/_message_passing.py:394`](../../../trajcast/nn/_message_pass
 The depthwise tensor product builds the directed edge messages from sender node
 features and edge spherical harmonics:
 
-$$
+\[
 \mathbf{m}^{(k)}_{ij}
 = \mathrm{DTP}^{(k)}_e\big(
     \mathbf{h}^{(k)}_j,\;
@@ -400,7 +400,7 @@ $$
     \mathbf{w}^{(k,e)}_{ij}
   \big)
 \in \mathbb{R}^{D^{(k)}_{m,e}}.
-$$
+\]
 
 Input: sender node features `[M,D_k]`, edge spherical harmonics `[M,(L+1)^2]`,
 weights `[M,P_e]`; output: messages `[M,D^(k)_m,e]` (reference: `[M,3264]` layer 0,
@@ -413,7 +413,7 @@ Componentwise, for a path `p` from input irrep `(l_1,p_1)` (node features, chann
 `u=1,...,C`) and `(l_2,p_2)` (edge spherical harmonics, multiplicity 1) to output
 `(l_3,p_3)` with `|l_1-l_2| <= l_3 <= l_1+l_2`, `l_3 <= L`, and `p_3 = p_1 p_2`:
 
-$$
+\[
 \big[\mathbf{m}^{(k)}_{ij}\big]_{p,u,m_3}
 = \sqrt{2l_3+1}
 \sum_{m_1=-l_1}^{l_1}\sum_{m_2=-l_2}^{l_2}
@@ -421,7 +421,7 @@ C^{l_3 m_3}_{l_1 m_1\,l_2 m_2}\;
 w^{(k,e)}_{ij,p,u}\;
 \big[\mathbf{h}^{(k)}_j\big]_{(l_1,p_1),u,m_1}\;
 \big[\mathbf{Y}(\hat{\mathbf{r}}_{ij})\big]_{(l_2,p_2),1,m_2},
-$$
+\]
 
 where `C^{...}` is the Clebsch-Gordan coefficient and `sqrt(2l_3+1)` is e3nn's
 component-normalization path weight for a single path per output entry. Inputs:
@@ -436,11 +436,11 @@ Code: [`trajcast/nn/_message_passing.py:398-411`](../../../trajcast/nn/_message_
 
 Messages are summed over incoming neighbors and divided by `N_bar = avg_num_neighbors`:
 
-$$
+\[
 \mathbf{m}^{(k)}_i
 = \frac{1}{\bar{N}}\sum_{j\in\mathcal{N}(i)}\mathbf{m}^{(k)}_{ij}
 \in \mathbb{R}^{D^{(k)}_{m,e}}.
-$$
+\]
 
 Input: messages `[M,D^(k)_m,e]`, receiver indices `[M]`; output: pooled messages
 `[N,D^(k)_m,e]`.
@@ -449,11 +449,11 @@ Code: [`trajcast/nn/_message_passing.py:413-419`](../../../trajcast/nn/_message_
 A block-diagonal linear contraction then maps the pooled message to the target layer
 irreps that are reachable from the edge tensor product:
 
-$$
+\[
 \mathbf{z}^{(k)}_i
 = \mathbf{W}^{(k)}_{\mathrm{contract}}\,\mathbf{m}^{(k)}_i
 \in \mathbb{R}^{D^{(k)}_c}.
-$$
+\]
 
 Input: pooled messages `[N,D^(k)_m,e]`; output: contracted messages `[N,D^(k)_c]`.
 For the reference configuration, layer 0 has output irreps
@@ -468,13 +468,13 @@ Code: [`trajcast/nn/_message_passing.py:292-303`](../../../trajcast/nn/_message_
 The velocity-norm embedding produces the weights of the second depthwise tensor
 product:
 
-$$
+\[
 \mathbf{w}^{(k,v)}_i
 = \mathrm{MLP}^{(k)}_v(\mathbf{u}_i)
 \in \mathbb{R}^{P^{(k)}_v},
 \qquad
 P^{(k)}_v = C \, N^{(k)}_{\mathrm{paths},v}.
-$$
+\]
 
 Input: `velocities_norm_embedding` `[N,R_v]`; output: per-node weights
 `[N,P_v]`. The MLP is `[R_v, 64, 64, 64, P_v]` with `SiLU` in the reference
@@ -487,7 +487,7 @@ Code: [`trajcast/nn/_message_passing.py:424`](../../../trajcast/nn/_message_pass
 
 The contracted messages are combined with the velocity spherical harmonics:
 
-$$
+\[
 \boldsymbol{\epsilon}^{(k)}_i
 = \mathrm{DTP}^{(k)}_v\big(
     \mathbf{z}^{(k)}_i,\;
@@ -495,7 +495,7 @@ $$
     \mathbf{w}^{(k,v)}_i
   \big)
 \in \mathbb{R}^{D^{(k)}_v}.
-$$
+\]
 
 This uses the same depthwise Clebsch-Gordan tensor-product rule as the edge message,
 with input irrep set `linear_contract_out` and multiplicity `C`. Inputs: contracted
@@ -509,13 +509,13 @@ Code: [`trajcast/nn/_message_passing.py:424-428`](../../../trajcast/nn/_message_
 
 A linear update maps the velocity-conditioned message to the gate input irreps:
 
-$$
+\[
 \tilde{\mathbf{y}}^{(k)}_i
 = \mathbf{W}^{(k)}_{\mathrm{upd}}\,\boldsymbol{\epsilon}^{(k)}_i
 \in \mathbb{R}^{D_{\mathrm{upd}}},
 \qquad
 D_{\mathrm{upd}} = 2CL + 2C + 2C\sum_{l=1}^{L}(2l+1).
-$$
+\]
 
 Input: `[N,D^(k)_v]`; output: `[N,D_upd]`. For `L=2`, `C=64`, the output irreps are
 `64x0o+320x0e+64x1o+64x1e+64x2o+64x2e` (`D_upd = 1408`), containing `2CL = 256` gate
@@ -532,7 +532,7 @@ pass-through channels have length `C` each, the gates `g^(k)_i` have length `2CL
 non-linearity applies scalar activations and multiplies every gated irrep channel by an
 activated gate scalar:
 
-$$
+\[
 \mathbf{a}^{(k)}_i
 = \Big(
    \phi_{0o}\big(\mathbf{s}^{(k)}_{i,0o}\big),\;
@@ -541,7 +541,7 @@ $$
       \mathbf{z}^{(k,\mathrm{gated})}_{i,a}\,\big\}_{a=1}^{2CL}
  \Big)
 \in \mathbb{R}^{D_{\mathrm{out}}}.
-$$
+\]
 
 Input: `[N,D_upd]`; output: `[N,D_out]`. In the reference configuration
 `phi_0o = tanh`, `phi_0e = SiLU`, `sigma = SiLU` (from `nl_gate_kwargs`), and output
@@ -558,11 +558,11 @@ Code: [`trajcast/nn/_message_passing.py:381-390`](../../../trajcast/nn/_message_
 The residual path applies a fully connected tensor product of the previous node
 features with the species one-hot vector:
 
-$$
+\[
 \mathbf{r}^{(k)}_i
 = \mathrm{FCTP}^{(k)}_{\mathrm{res}}\big(\mathbf{h}^{(k)}_i,\mathbf{q}_i\big)
 \in \mathbb{R}^{D_{\mathrm{out}}}.
-$$
+\]
 
 Input: `node_features` `[N,D_k]` and `atom_type_embedding` `[N,Z]`; output:
 residual `[N,D_out]` (reference `[N,1152]`).
@@ -572,13 +572,13 @@ Code: [`trajcast/nn/_message_passing.py:371-378`](../../../trajcast/nn/_message_
 
 For every output irrep `(l,p)` and channel `u=1,...,C`:
 
-$$
+\[
 \big[\mathbf{r}^{(k)}_i\big]_{(l,p),u,m}
 = \sqrt{\frac{2l+1}{C\,Z}}
 \sum_{v=1}^{C}\sum_{b=1}^{Z}
 \mathcal{W}^{(k,l,p)}_{v,b,u}\,
 \big[\mathbf{h}^{(k)}_i\big]_{(l,p),v,m}\,q_{i,b},
-$$
+\]
 
 where the weight tensor has shape `[C,Z,C]` per reachable output irrep (e3nn
 fully-connected tensor product; for layer 0, output irreps not reachable from the
@@ -593,13 +593,13 @@ Code: [`trajcast/nn/_message_passing.py:371-378`](../../../trajcast/nn/_message_
 Finally, the gated update and the species residual are added and the result is divided
 by `sqrt(2)`:
 
-$$
+\[
 \mathbf{h}^{(k+1)}_i
 = \frac{1}{\sqrt{2}}\big(
     \mathbf{a}^{(k)}_i + \mathbf{r}^{(k)}_i
   \big)
 \in \mathbb{R}^{D_{\mathrm{out}}}.
-$$
+\]
 
 Input: gated update `[N,D_out]` and residual `[N,D_out]`; output: next
 `node_features` `[N,D_out]` (reference `[N,1152]`).
@@ -614,13 +614,13 @@ After the last message-passing layer, the final node features
 vector channels (`(C/4) x 1o`), keeping only the vector (`1o`) block of the final
 features:
 
-$$
+\[
 \mathbf{c}_i
 = \mathbf{W}_{\mathrm{comp}}\,\big[\mathbf{h}^{(K)}_i\big]_{1o}
 \in \mathbb{R}^{3C/4},
 \qquad
 \mathrm{irreps\ out} = (C/4)\times 1o.
-$$
+\]
 
 Input: `node_features` `[N,2C(L+1)^2]` (reference `[N,1152]`, irreps
 `64x0o+64x0e+64x1o+64x1e+64x2o+64x2e`); output: compressed feature `[N,3C/4]`
@@ -632,14 +632,14 @@ Code: [`trajcast/model/models.py:360-369`](../../../trajcast/model/models.py#L36
 The readout linear layer maps the compressed vector channels to the two predicted
 vector fields:
 
-$$
+\[
 \mathbf{y}^{\mathrm{pred}}_i
 = \mathbf{W}_{\mathrm{readout}}\,\mathbf{c}_i
 = \big[\,\widehat{\Delta\mathbf{r}}_i,\; \hat{\mathbf{v}}_i\,\big]
 \in \mathbb{R}^{6},
 \qquad
 \mathrm{irreps\ out} = 2\times 1o.
-$$
+\]
 
 Input: compressed feature `[N,3C/4]` (reference `[N,48]`, irreps `16x1o`); output:
 `target` `[N,6]` (irreps `2x1o`: first three columns are normalized displacement,
@@ -656,9 +656,9 @@ Code: [`trajcast/model/models.py:371-377`](../../../trajcast/model/models.py#L37
 `net_lin_mom` / `net_ang_mom` buffers (shape `[3]` when set, empty otherwise). It first
 restores physical velocity units from the normalized velocity prediction:
 
-$$
+\[
 \tilde{\mathbf{v}}_i = s_v\,\hat{\mathbf{v}}_i \in \mathbb{R}^{3}.
-$$
+\]
 
 Input: normalized velocity `[N,3]`; output: physical-unit velocity `[N,3]`.
 Code: [`trajcast/nn/modules.py:97-110`](../../../trajcast/nn/modules.py#L97-L110),
@@ -667,7 +667,7 @@ Code: [`trajcast/nn/modules.py:97-110`](../../../trajcast/nn/modules.py#L97-L110
 
 Linear momentum and center-of-mass displacement are corrected per graph:
 
-$$
+\[
 \begin{aligned}
 \mathbf{P}^{\mathrm{out}} &= \sum_i m_i \tilde{\mathbf{v}}_i, &
 \mathbf{P}^{\mathrm{in}} &=
@@ -681,7 +681,7 @@ $$
 - \frac{1}{M_{\mathrm{tot}}}\sum_j m_j \widehat{\Delta\mathbf{r}}_j
 \quad\text{if }\mathbf{P}^{\mathrm{in}}=\mathbf{0}.
 \end{aligned}
-$$
+\]
 
 Input: unnormalized velocity `[N,3]`, input velocity `v_i` `[N,3]`, masses `m_i`
 `[N,1]`, total mass per graph, optional net momentum `[3]`; output: corrected
@@ -696,7 +696,7 @@ for input graph fields.
 If `conserve_ang_mom` is enabled, positions are first advanced with the normalized
 displacement and angular momentum is conserved about the new center of mass:
 
-$$
+\[
 \begin{aligned}
 \mathbf{r}'_i &= \mathbf{r}_i + s_d\,\widehat{\Delta\mathbf{r}}_i, &
 \mathbf{r}'_{\mathrm{COM}} &= \frac{\sum_j m_j \mathbf{r}'_j}{M_{\mathrm{tot}}}, &
@@ -712,7 +712,7 @@ $$
 \Delta\mathbf{v}^{\mathrm{ang}}_i &= \boldsymbol{\omega}\times\mathbf{d}_i,\\
 \mathbf{v}''_i &= \mathbf{v}^{\mathrm{lin}}_i + \Delta\mathbf{v}^{\mathrm{ang}}_i.
 \end{aligned}
-$$
+\]
 
 Input: positions `[N,3]`, corrected normalized displacement `[N,3]`, corrected velocity
 `[N,3]`, input velocities `[N,3]`, masses `[N,1]`, optional net angular momentum `[3]`;
@@ -726,12 +726,12 @@ Code: [`trajcast/nn/modules.py:131-245`](../../../trajcast/nn/modules.py#L131-L2
 Finally the corrected velocity is converted back to normalized units (always divided
 by `s_v`; the displacement slice remains normalized):
 
-$$
+\[
 \mathbf{v}^{\mathrm{out}}_i = \frac{\mathbf{v}''_i}{s_v}
 \quad\text{(or }\frac{\mathbf{v}^{\mathrm{lin}}_i}{s_v}\text{ if angular conservation is off)},
 \qquad
 \mathrm{target}_i = \big[\,\widehat{\Delta\mathbf{r}}^{\mathrm{corr}}_i,\;\mathbf{v}^{\mathrm{out}}_i\,\big].
-$$
+\]
 
 Input: final physical velocity `[N,3]` and corrected normalized displacement `[N,3]`;
 output: `target` `[N,6]` with irreps `2x1o`.
@@ -743,7 +743,7 @@ Code: [`trajcast/nn/modules.py:119-129`](../../../trajcast/nn/modules.py#L119-L1
 The training targets are computed from consecutive frames separated by `time_step`
 frames (or `time_step_in_fs` converted using the trajectory frame interval):
 
-$$
+\[
 \Delta\mathbf{r}_i(t)
 = \mathbf{r}_i(t+\Delta t)-\mathbf{r}_i(t)
 \in \mathbb{R}^{3},
@@ -751,7 +751,7 @@ $$
 \mathbf{v}'_i(t)
 = \mathbf{v}_i(t+\Delta t)
 \in \mathbb{R}^{3}.
-$$
+\]
 
 Input: positions and velocities for consecutive frames (`[N,3]` per field per frame);
 output graph fields `displacements` `[N,3]` and `update_velocities` `[N,3]`. For
@@ -766,7 +766,7 @@ The model normalizes both targets (via `NormalizationLayer` at the start of
 `target` `[N,6]` against the normalized reference fields. For the main MSE objective,
 `MultiobjectiveLoss` computes
 
-$$
+\[
 \mathcal{L}
 = \sum_{f\in\{d,v\}} w_f\,
 \frac{1}{3N}\sum_{i=1}^{N}\sum_{\alpha=1}^{3}
@@ -776,11 +776,11 @@ $$
 \right)^2,
 \qquad
 w_f = \frac{e^{a_f}}{\sum_{g\in\{d,v\}} e^{a_g}},
-$$
+\]
 
 where `a_f` is `raw_weights` (fixed to `1` for each field when
 `learnable_weights=False`, giving `w_f = 1/2`; the paper's equation (8) uses
-$\lambda_d=\lambda_v=0.5$). The `main_loss` option can also be `mae` (absolute value
+\(\lambda_d=\lambda_v=0.5\)). The `main_loss` option can also be `mae` (absolute value
 instead of square); optional cross-angle and cosine-similarity terms exist in
 `MultiobjectiveLoss` but are not enabled in the standard training configuration.
 Input: predicted `target` `[N,6]` split into two `[N,3]` fields and reference
@@ -795,13 +795,13 @@ Paper: [Eq. (8), parsed paper line 360](../../../../trajcast/paper/trajcast_pars
 `Forecast._make_timestep` calls the model, splits `target` into `[3, 3]`, and rescales
 with the model's stored `rms_targets` (`disp_scale = s_d`, `vel_scale = s_v`):
 
-$$
+\[
 \mathbf{r}_i(t+\Delta t)
 = \mathbf{r}_i(t) + s_d\,\widehat{\Delta\mathbf{r}}_i,
 \qquad
 \mathbf{v}_i(t+\Delta t)
 = s_v\,\hat{\mathbf{v}}_i.
-$$
+\]
 
 Input: model `target` `[N,6]`, positions `[N,3]`, scales `s_d`, `s_v`; output:
 updated positions `[N,3]` and velocities `[N,3]`. Positions are wrapped into the
@@ -814,20 +814,20 @@ Code: [`trajcast/model/forecast.py:282-286`](../../../trajcast/model/forecast.py
 When the canonical-sampling (CSVR) thermostat is enabled (`nvt`), it rescales all
 velocities by `alpha` after each model step:
 
-$$
+\[
 \begin{aligned}
 c_1 &= e^{-\Delta t/\tau}, &
 c_2 &= \frac{(1-c_1)\,K_{\mathrm{target}}}{K_{\mathrm{current}}\,N_{\mathrm{dof}}},\\
 \alpha &= \sqrt{c_1 + c_2(R_1^2+R_2) + 2R_1\sqrt{c_1 c_2}}, &
 \mathbf{v}_i &\leftarrow \alpha\,\mathbf{v}_i,
 \end{aligned}
-$$
+\]
 
-where $\tau$ is the damping/relaxation time, $K_{\mathrm{current}}$ is the current
+where \(\tau\) is the damping/relaxation time, \(K_{\mathrm{current}}\) is the current
 kinetic energy in energy units (`0.5 * sum_i m_i ||v_i||^2` times `conv_fac`),
-$K_{\mathrm{target}} = \frac12 N_{\mathrm{dof}}k_B T_{\mathrm{target}}$ with
-$N_{\mathrm{dof}} = 3N - n_{\mathrm{extra}}$, $R_1\sim\mathcal N(0,1)$, and $R_2$ is
-the sum of squares of $N_{\mathrm{dof}}-1$ standard normals (sampled from a Gamma
+\(K_{\mathrm{target}} = \frac12 N_{\mathrm{dof}}k_B T_{\mathrm{target}}\) with
+\(N_{\mathrm{dof}} = 3N - n_{\mathrm{extra}}\), \(R_1\sim\mathcal N(0,1)\), and \(R_2\) is
+the sum of squares of \(N_{\mathrm{dof}}-1\) standard normals (sampled from a Gamma
 distribution in the implementation). Input: velocities `[N,3]`, masses `[N,1]`,
 target temperature (constant or ramp), timestep and damping; output: rescaled
 velocities `[N,3]` with scalar `alpha`.
