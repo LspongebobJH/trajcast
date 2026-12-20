@@ -997,35 +997,39 @@ Reference configuration: `num_chem_elements=4`, `num_hidden_channels=64`,
 with `o3_backend="e3nn"`. Probe shapes are for a single graph with `N=5` atoms and
 `M=20` directed edges.
 
-| Stage / field | Irreps | Shape | Probe shape | Code |
-|---|---|---|---|---|
-| `pos` | — | `[N,3]` | `[5,3]` | graph input |
-| `edge_index` | — | `[2,M]` | `[2,20]` | [`atomic_graph.py:70-82`](../../../trajcast/data/atomic_graph.py#L70-L82) |
-| `shifts` | — | `[M,3]` | `[20,3]` | [`atomic_graph.py:70-82`](../../../trajcast/data/atomic_graph.py#L70-L82) |
-| `edge_vectors` | — | `[M,3]` | `[20,3]` | [`atomic_graph.py:149-155`](../../../trajcast/data/atomic_graph.py#L149-L155) |
-| `edge_lengths` | — | `[M,1]` | `[20,1]` | [`atomic_graph.py:149-155`](../../../trajcast/data/atomic_graph.py#L149-L155) |
-| `atom_type_embedding` | `4x0e` | `[N,4]` | `[5,4]` | [`_encoding.py:51-62`](../../../trajcast/nn/_encoding.py#L51-L62) |
-| `edge_lengths_embedding` | `8x0e` | `[M,8]` | `[20,8]` | [`_encoding.py:97-106`](../../../trajcast/nn/_encoding.py#L97-L106) |
-| `velocities_norm_embedding` | `8x0e` | `[N,8]` | `[5,8]` | [`_encoding.py:165-180`](../../../trajcast/nn/_encoding.py#L165-L180) |
-| `sh_embedding_edge_vectors` | `1x0e+1x1o+1x2e` | `[M,9]` | `[20,9]` | [`_encoding.py:277-292`](../../../trajcast/nn/_encoding.py#L277-L292) |
-| `sh_embedding_velocities` | `1x0e+1x1o+1x2e` | `[N,9]` | `[5,9]` | [`_encoding.py:277-292`](../../../trajcast/nn/_encoding.py#L277-L292) |
-| raw `node_features` | `12x0e+1x1o+1x2e` | `[N,20]` | `[5,20]` | [`models.py:179-186`](../../../trajcast/model/models.py#L179-L186) |
-| `node_features` after `LinearInit` | `64x0e+64x1o+64x2e` | `[N,576]` | `[5,576]` | [`models.py:305-318`](../../../trajcast/model/models.py#L305-L318) |
-| MP layer 0 edge weights | — | `[M,960]` | `[20,960]` | [`_message_passing.py:394`](../../../trajcast/nn/_message_passing.py#L394) |
-| MP layer 0 messages | 15 paths x `64` | `[M,3264]` | `[20,3264]` | [`_message_passing.py:398-411`](../../../trajcast/nn/_message_passing.py#L398-L411) |
-| MP layer 0 contracted messages | `64x0e+64x1o+64x1e+64x2o+64x2e` | `[N,1088]` | `[5,1088]` | [`_message_passing.py:292-303`](../../../trajcast/nn/_message_passing.py#L292-L303) |
-| MP layer 0 velocity weights | — | `[N,1728]` | `[5,1728]` | [`_message_passing.py:424`](../../../trajcast/nn/_message_passing.py#L424) |
-| MP layer 0 velocity TP output | 27 paths x `64` | `[N,5952]` | `[5,5952]` | [`_message_passing.py:424-428`](../../../trajcast/nn/_message_passing.py#L424-L428) |
-| MP layers 1-4 edge weights | — | `[M,1920]` | `[20,1920]` | [`_message_passing.py:394`](../../../trajcast/nn/_message_passing.py#L394) |
-| MP layers 1-4 messages | 30 paths x `64` | `[M,6528]` | `[20,6528]` | [`_message_passing.py:398-411`](../../../trajcast/nn/_message_passing.py#L398-L411) |
-| MP layers 1-4 contracted messages | `64x0o+64x0e+64x1o+64x1e+64x2o+64x2e` | `[N,1152]` | `[5,1152]` | [`_message_passing.py:292-303`](../../../trajcast/nn/_message_passing.py#L292-L303) |
-| MP layers 1-4 velocity weights | — | `[N,1920]` | `[5,1920]` | [`_message_passing.py:424`](../../../trajcast/nn/_message_passing.py#L424) |
-| MP layers 1-4 velocity TP output | 30 paths x `64` | `[N,6528]` | `[5,6528]` | [`_message_passing.py:424-428`](../../../trajcast/nn/_message_passing.py#L424-L428) |
-| `linear_updates` output (all layers) | `64x0o+320x0e+64x1o+64x1e+64x2o+64x2e` | `[N,1408]` | `[5,1408]` | [`_message_passing.py:363-367`](../../../trajcast/nn/_message_passing.py#L363-L367) |
-| gated output / MP `node_features` | `64x0o+64x0e+64x1o+64x1e+64x2o+64x2e` | `[N,1152]` | `[5,1152]` | [`_message_passing.py:431-444`](../../../trajcast/nn/_message_passing.py#L431-L444) |
-| species residual FCTP output | same | `[N,1152]` | `[5,1152]` | [`_message_passing.py:434-437`](../../../trajcast/nn/_message_passing.py#L434-L437) |
-| `LinearCompression` target | `16x1o` | `[N,48]` | `[5,48]` | [`models.py:360-369`](../../../trajcast/model/models.py#L360-L369) |
-| `LinearReadOut` target | `2x1o` | `[N,6]` | `[5,6]` | [`models.py:371-377`](../../../trajcast/model/models.py#L371-L377) |
-| conservation output `target` | `2x1o` | `[N,6]` | `[5,6]` | [`models.py:170-194`](../../../trajcast/model/models.py#L170-L194) |
+The `Notation` column gives the symbol used for each field in the formulas above;
+superscript `(k)` is the message-passing layer index and `k=1,...,4` denotes the later
+layers of the reference configuration.
+
+| Stage / field | Notation | Irreps | Shape | Probe shape | Code |
+|---|---|---|---|---|---|
+| `pos` | $\mathbf{r}_i$ | — | `[N,3]` | `[5,3]` | graph input |
+| `edge_index` | $(i,j)$ | — | `[2,M]` | `[2,20]` | [`atomic_graph.py:70-82`](../../../trajcast/data/atomic_graph.py#L70-L82) |
+| `shifts` | $\mathbf{s}_{ij}$ | — | `[M,3]` | `[20,3]` | [`atomic_graph.py:70-82`](../../../trajcast/data/atomic_graph.py#L70-L82) |
+| `edge_vectors` | $\mathbf{r}_{ij}$ | — | `[M,3]` | `[20,3]` | [`atomic_graph.py:149-155`](../../../trajcast/data/atomic_graph.py#L149-L155) |
+| `edge_lengths` | $r_{ij}$ | — | `[M,1]` | `[20,1]` | [`atomic_graph.py:149-155`](../../../trajcast/data/atomic_graph.py#L149-L155) |
+| `atom_type_embedding` | $\mathbf{q}_i$ | `4x0e` | `[N,4]` | `[5,4]` | [`_encoding.py:51-62`](../../../trajcast/nn/_encoding.py#L51-L62) |
+| `edge_lengths_embedding` | $\mathbf{e}^{\mathrm{len}}_{ij}$ | `8x0e` | `[M,8]` | `[20,8]` | [`_encoding.py:97-106`](../../../trajcast/nn/_encoding.py#L97-L106) |
+| `velocities_norm_embedding` | $\mathbf{u}_i$ | `8x0e` | `[N,8]` | `[5,8]` | [`_encoding.py:165-180`](../../../trajcast/nn/_encoding.py#L165-L180) |
+| `sh_embedding_edge_vectors` | $\mathbf{Y}(\hat{\mathbf{r}}_{ij})$ | `1x0e+1x1o+1x2e` | `[M,9]` | `[20,9]` | [`_encoding.py:277-292`](../../../trajcast/nn/_encoding.py#L277-L292) |
+| `sh_embedding_velocities` | $\mathbf{Y}(\hat{\mathbf{v}}_i)$ | `1x0e+1x1o+1x2e` | `[N,9]` | `[5,9]` | [`_encoding.py:277-292`](../../../trajcast/nn/_encoding.py#L277-L292) |
+| raw `node_features` | $\mathbf{h}^{(0,\mathrm{raw})}_i$ | `12x0e+1x1o+1x2e` | `[N,20]` | `[5,20]` | [`models.py:179-186`](../../../trajcast/model/models.py#L179-L186) |
+| `node_features` after `LinearInit` | $\mathbf{h}^{(0)}_i$ | `64x0e+64x1o+64x2e` | `[N,576]` | `[5,576]` | [`models.py:305-318`](../../../trajcast/model/models.py#L305-L318) |
+| MP layer 0 edge weights | $\mathbf{w}^{(0,e)}_{ij}$ | — | `[M,960]` | `[20,960]` | [`_message_passing.py:394`](../../../trajcast/nn/_message_passing.py#L394) |
+| MP layer 0 messages | $\mathbf{m}^{(0)}_{ij}$ | 15 paths x `64` | `[M,3264]` | `[20,3264]` | [`_message_passing.py:398-411`](../../../trajcast/nn/_message_passing.py#L398-L411) |
+| MP layer 0 contracted messages | $\mathbf{z}^{(0)}_i$ | `64x0e+64x1o+64x1e+64x2o+64x2e` | `[N,1088]` | `[5,1088]` | [`_message_passing.py:292-303`](../../../trajcast/nn/_message_passing.py#L292-L303) |
+| MP layer 0 velocity weights | $\mathbf{w}^{(0,v)}_i$ | — | `[N,1728]` | `[5,1728]` | [`_message_passing.py:424`](../../../trajcast/nn/_message_passing.py#L424) |
+| MP layer 0 velocity TP output | $\boldsymbol{\epsilon}^{(0)}_i$ | 27 paths x `64` | `[N,5952]` | `[5,5952]` | [`_message_passing.py:424-428`](../../../trajcast/nn/_message_passing.py#L424-L428) |
+| MP layers 1-4 edge weights | $\mathbf{w}^{(k,e)}_{ij}$, `k=1,...,4` | — | `[M,1920]` | `[20,1920]` | [`_message_passing.py:394`](../../../trajcast/nn/_message_passing.py#L394) |
+| MP layers 1-4 messages | $\mathbf{m}^{(k)}_{ij}$, `k=1,...,4` | 30 paths x `64` | `[M,6528]` | `[20,6528]` | [`_message_passing.py:398-411`](../../../trajcast/nn/_message_passing.py#L398-L411) |
+| MP layers 1-4 contracted messages | $\mathbf{z}^{(k)}_i$, `k=1,...,4` | `64x0o+64x0e+64x1o+64x1e+64x2o+64x2e` | `[N,1152]` | `[5,1152]` | [`_message_passing.py:292-303`](../../../trajcast/nn/_message_passing.py#L292-L303) |
+| MP layers 1-4 velocity weights | $\mathbf{w}^{(k,v)}_i$, `k=1,...,4` | — | `[N,1920]` | `[5,1920]` | [`_message_passing.py:424`](../../../trajcast/nn/_message_passing.py#L424) |
+| MP layers 1-4 velocity TP output | $\boldsymbol{\epsilon}^{(k)}_i$, `k=1,...,4` | 30 paths x `64` | `[N,6528]` | `[5,6528]` | [`_message_passing.py:424-428`](../../../trajcast/nn/_message_passing.py#L424-L428) |
+| `linear_updates` output (all layers) | $\tilde{\mathbf{y}}^{(k)}_i$ | `64x0o+320x0e+64x1o+64x1e+64x2o+64x2e` | `[N,1408]` | `[5,1408]` | [`_message_passing.py:363-367`](../../../trajcast/nn/_message_passing.py#L363-L367) |
+| gated output / MP `node_features` | $\mathbf{a}^{(k)}_i$, $\mathbf{h}^{(k+1)}_i$ | `64x0o+64x0e+64x1o+64x1e+64x2o+64x2e` | `[N,1152]` | `[5,1152]` | [`_message_passing.py:431-444`](../../../trajcast/nn/_message_passing.py#L431-L444) |
+| species residual FCTP output | $\mathbf{r}^{(k)}_i$ | same | `[N,1152]` | `[5,1152]` | [`_message_passing.py:434-437`](../../../trajcast/nn/_message_passing.py#L434-L437) |
+| `LinearCompression` target | $\mathbf{c}_i$ | `16x1o` | `[N,48]` | `[5,48]` | [`models.py:360-369`](../../../trajcast/model/models.py#L360-L369) |
+| `LinearReadOut` target | $\mathbf{y}^{\mathrm{pred}}_i$ | `2x1o` | `[N,6]` | `[5,6]` | [`models.py:371-377`](../../../trajcast/model/models.py#L371-L377) |
+| conservation output `target` | $[\widehat{\Delta\mathbf{r}}^{\mathrm{corr}}_i,\ \mathbf{v}^{\mathrm{out}}_i]$ | `2x1o` | `[N,6]` | `[5,6]` | [`models.py:170-194`](../../../trajcast/model/models.py#L170-L194) |
 
 </details>
