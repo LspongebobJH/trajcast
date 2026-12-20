@@ -738,4 +738,141 @@ output: `target` `[N,6]` with irreps `2x1o`.
 Code: [`trajcast/nn/modules.py:119-129`](../../../trajcast/nn/modules.py#L119-L129),
 [`trajcast/model/models.py:190-194`](../../../trajcast/model/models.py#L190-L194).
 
+### Training objective
+
+The training targets are computed from consecutive frames separated by `time_step`
+frames (or `time_step_in_fs` converted using the trajectory frame interval):
+
+$$
+\Delta\mathbf{r}_i(t)
+= \mathbf{r}_i(t+\Delta t)-\mathbf{r}_i(t)
+\in \mathbb{R}^{3},
+\qquad
+\mathbf{v}'_i(t)
+= \mathbf{v}_i(t+\Delta t)
+\in \mathbb{R}^{3}.
+$$
+
+Input: positions and velocities for consecutive frames (`[N,3]` per field per frame);
+output graph fields `displacements` `[N,3]` and `update_velocities` `[N,3]`. For
+periodic systems, `compute_atomic_displacement_vectors` aligns displacements with the
+lattice using `align_vectors_with_periodicity`.
+Code: [`trajcast/data/trajectory.py:79-139`](../../../trajcast/data/trajectory.py#L79-L139),
+[`trajcast/data/trajectory.py:596-618`](../../../trajcast/data/trajectory.py#L596-L618),
+[`trajcast/data/trajectory.py:641-695`](../../../trajcast/data/trajectory.py#L641-L695).
+
+The model normalizes both targets (via `NormalizationLayer` at the start of
+`_encoding`) and predictions, and `Trainer` compares the normalized predicted
+`target` `[N,6]` against the normalized reference fields. For the main MSE objective,
+`MultiobjectiveLoss` computes
+
+$$
+\mathcal{L}
+= \sum_{f\in\{d,v\}} w_f\,
+\frac{1}{3N}\sum_{i=1}^{N}\sum_{\alpha=1}^{3}
+\left(
+  \big[\widehat{\mathbf{y}}^{\mathrm{pred}}_i\big]_{f,\alpha}
+  - \big[\widehat{\mathbf{y}}^{\mathrm{ref}}_i\big]_{f,\alpha}
+\right)^2,
+\qquad
+w_f = \frac{e^{a_f}}{\sum_{g\in\{d,v\}} e^{a_g}},
+$$
+
+where `a_f` is `raw_weights` (fixed to `1` for each field when
+`learnable_weights=False`, giving `w_f = 1/2`; the paper's equation (8) uses
+$\lambda_d=\lambda_v=0.5$). The `main_loss` option can also be `mae` (absolute value
+instead of square); optional cross-angle and cosine-similarity terms exist in
+`MultiobjectiveLoss` but are not enabled in the standard training configuration.
+Input: predicted `target` `[N,6]` split into two `[N,3]` fields and reference
+`displacements`/`update_velocities` `[N,3]` fields (normalized); output: scalar loss.
+Code: [`trajcast/model/losses.py:124-215`](../../../trajcast/model/losses.py#L124-L215),
+[`trajcast/model/training.py:273-324`](../../../trajcast/model/training.py#L273-L324),
+[`trajcast/model/models.py:226-232`](../../../trajcast/model/models.py#L226-L232).
+Paper: [Eq. (8), parsed paper line 360](../../../../trajcast/paper/trajcast_parsed/trajcast.md#L360).
+
+### Autoregressive rollout
+
+`Forecast._make_timestep` calls the model, splits `target` into `[3, 3]`, and rescales
+with the model's stored `rms_targets` (`disp_scale = s_d`, `vel_scale = s_v`):
+
+$$
+\mathbf{r}_i(t+\Delta t)
+= \mathbf{r}_i(t) + s_d\,\widehat{\Delta\mathbf{r}}_i,
+\qquad
+\mathbf{v}_i(t+\Delta t)
+= s_v\,\hat{\mathbf{v}}_i.
+$$
+
+Input: model `target` `[N,6]`, positions `[N,3]`, scales `s_d`, `s_v`; output:
+updated positions `[N,3]` and velocities `[N,3]`. Positions are wrapped into the
+periodic box; optional momentum removal (`ZeroMomentum`) and neighbor-list rebuild
+(`update_edge_index`) follow before the next step.
+Code: [`trajcast/model/forecast.py:282-286`](../../../trajcast/model/forecast.py#L282-L286),
+[`trajcast/model/forecast.py:552-579`](../../../trajcast/model/forecast.py#L552-L579),
+[`trajcast/model/forecast.py:499-528`](../../../trajcast/model/forecast.py#L499-L528).
+
+When the canonical-sampling (CSVR) thermostat is enabled (`nvt`), it rescales all
+velocities by `alpha` after each model step:
+
+$$
+\begin{aligned}
+c_1 &= e^{-\Delta t/\tau}, &
+c_2 &= \frac{(1-c_1)\,K_{\mathrm{target}}}{K_{\mathrm{current}}\,N_{\mathrm{dof}}},\\
+\alpha &= \sqrt{c_1 + c_2(R_1^2+R_2) + 2R_1\sqrt{c_1 c_2}}, &
+\mathbf{v}_i &\leftarrow \alpha\,\mathbf{v}_i,
+\end{aligned}
+$$
+
+where $\tau$ is the damping/relaxation time, $K_{\mathrm{current}}$ is the current
+kinetic energy in energy units (`0.5 * sum_i m_i ||v_i||^2` times `conv_fac`),
+$K_{\mathrm{target}} = \frac12 N_{\mathrm{dof}}k_B T_{\mathrm{target}}$ with
+$N_{\mathrm{dof}} = 3N - n_{\mathrm{extra}}$, $R_1\sim\mathcal N(0,1)$, and $R_2$ is
+the sum of squares of $N_{\mathrm{dof}}-1$ standard normals (sampled from a Gamma
+distribution in the implementation). Input: velocities `[N,3]`, masses `[N,1]`,
+target temperature (constant or ramp), timestep and damping; output: rescaled
+velocities `[N,3]` with scalar `alpha`.
+Code: [`trajcast/model/forecast_tools/_thermostat.py:66-111`](../../../trajcast/model/forecast_tools/_thermostat.py#L66-L111),
+[`trajcast/model/forecast_tools/_temperature.py:11-69`](../../../trajcast/model/forecast_tools/_temperature.py#L11-L69).
+
+### Model variants and paper-to-code map
+
+`EfficientTrajCastModel` (`trajcast/model/models.py:109-407`) is the architecture
+described above and is the model selected in
+`examples/training/training.ipynb` and `examples/inference/forecasting.ipynb`. Its
+conservation layer is applied outside the `_int_out` sequential
+(`models.py:170-194`), and its compression output is `(C/4) x 1o`
+(`models.py:360-369`).
+
+The other model classes in `trajcast/model/models.py` differ as follows:
+
+| Class | Key differences from `EfficientTrajCastModel` | Code |
+|---|---|---|
+| `TrajCastModel` | initial node features are species-only scalars `C x 0e` (via `LinearTensorMixer` on `atom_type_embedding`); first layer is `ConditionedMessagePassingLayer` (no species residual); subsequent layers are `ResidualConditionedMessagePassingLayer`; compression output is `(C/4) x 0e + (C/4) x 1o`; `ConservationLayer` is inside the `layers` sequential | [`models.py:410-691`](../../../trajcast/model/models.py#L410-L691), [`_message_passing.py:118-260`](../../../trajcast/nn/_message_passing.py#L118-L260) |
+| `FlexibleModel` | builds a `Sequential` from an explicit layer-name config; supports arbitrary ordering of encoding/message-passing/normalization/conservation/timestep/conditioning layers | [`models.py:694-737`](../../../trajcast/model/models.py#L694-L737) |
+
+`TrajCastModel` is selected by `tests/unit/model/data/config_train_trajcast.yaml`
+(`model_type: TrajCast`) and is available in `Forecast._model_types` as `"TrajCast"`
+(`forecast.py:83-87`). `FlexibleModel` is selected when `model_type` is absent or
+`"Flexible"` (`training.py:123-186`). `TimestepEncoding` and
+`ForecastHorizonConditioning` exist in `trajcast/nn/_encoding.py` and
+`trajcast/nn/modules.py` but are not instantiated by `EfficientTrajCastModel`.
+
+Paper-to-code correspondence (paper text in
+`/mnt/shared-storage-gpfs2/lijiahang1/jobs/trajcast/paper/trajcast_parsed/trajcast.md`):
+
+| Paper item | Code location |
+|---|---|
+| Eq. (1), element-based velocity Gaussian encoding ([paper line 66](../../../../trajcast/paper/trajcast_parsed/trajcast.md#L66)) | [`trajcast/nn/_encoding.py:165-180`](../../../trajcast/nn/_encoding.py#L165-L180), [`trajcast/model/models.py:254-268`](../../../trajcast/model/models.py#L254-L268) |
+| Eq. (2), edge Clebsch-Gordan message with edge-length MLP ([paper line 74](../../../../trajcast/paper/trajcast_parsed/trajcast.md#L74)) | [`trajcast/nn/_message_passing.py:394-419`](../../../trajcast/nn/_message_passing.py#L394-L419), [`trajcast/nn/_tensor_cross_interactions.py:18-106`](../../../trajcast/nn/_tensor_cross_interactions.py#L18-L106) |
+| Eq. (3), velocity-conditioned CG message ([paper line 97](../../../../trajcast/paper/trajcast_parsed/trajcast.md#L97)) | [`trajcast/nn/_message_passing.py:424-428`](../../../trajcast/nn/_message_passing.py#L424-L428), [`trajcast/nn/_tensor_cross_interactions.py:18-106`](../../../trajcast/nn/_tensor_cross_interactions.py#L18-L106) |
+| Eq. (8), weighted MSE loss ([paper line 360](../../../../trajcast/paper/trajcast_parsed/trajcast.md#L360)) | [`trajcast/model/losses.py:124-215`](../../../trajcast/model/losses.py#L124-L215), [`trajcast/model/training.py:273-324`](../../../trajcast/model/training.py#L273-L324) |
+| Autoregressive workflow and thermostat ([paper lines 59-111](../../../../trajcast/paper/trajcast_parsed/trajcast.md#L59-L111), [369-380](../../../../trajcast/paper/trajcast_parsed/trajcast.md#L369-L380)) | [`trajcast/model/forecast.py:552-579`](../../../trajcast/model/forecast.py#L552-L579), [`trajcast/model/forecast_tools/_thermostat.py:66-111`](../../../trajcast/model/forecast_tools/_thermostat.py#L66-L111) |
+| Model size and hyperparameters ([paper lines 337-367](../../../../trajcast/paper/trajcast_parsed/trajcast.md#L337-L367); paper uses 4 MP layers, code uses configurable `num_mp_layers`) | [`trajcast/model/models.py:109-407`](../../../trajcast/model/models.py#L109-L407), example config `tests/unit/model/data/config_train_trajcast.yaml` |
+
+The `o3_backend="cueq"` option uses the same mathematical model and only changes the
+tensor layout/backend; when enabled, `EfficientTrajCastModel.forward` transposes the
+output with `self._transpose_output` (`models.py:190-191`), and the wrapped operations
+are in `trajcast/nn/_wrapper_ops.py:168-371`. Cuequivariance was unavailable when the
+shape probe was run, so all verified shapes use `o3_backend="e3nn"`.
+
 </details>
