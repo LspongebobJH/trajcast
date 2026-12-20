@@ -303,4 +303,48 @@ Input (velocity): `velocities` `[N,3]`; output: `sh_embedding_velocities`
 Code: [`trajcast/nn/_encoding.py:277-292`](../../../trajcast/nn/_encoding.py#L277-L292),
 [`trajcast/model/models.py:269-284`](../../../trajcast/model/models.py#L269-L284).
 
+### Initial node features and `LinearInit`
+
+`EfficientTrajCastModel.forward` concatenates the species one-hot vector, the
+element-based velocity-magnitude encoding, and the velocity spherical harmonics with the
+`l=0` component removed:
+
+$$
+\mathbf{h}^{(0,\mathrm{raw})}_i
+= \mathbf{q}_i \;\|\; \mathbf{u}_i \;\|\; \mathbf{Y}(\hat{\mathbf{v}}_i)_{1:}
+\in \mathbb{R}^{\,Z + R_v + (L+1)^2 - 1}.
+$$
+
+Input: `atom_type_embedding` `[N,Z]` (irreps `Z x 0e`),
+`velocities_norm_embedding` `[N,R_v]` (irreps `R_v x 0e`),
+`sh_embedding_velocities` `[N,(L+1)^2]` (irreps
+`1x0e+1x1o+...`); output: raw `node_features`
+`[N, Z+R_v+(L+1)^2-1]` with irreps
+`Z x 0e + R_v x 0e + sum_{l=1}^{L} 1 x (l,(-1)^l)`. For the reference configuration
+(`Z=4`, `R_v=8`, `L=2`) this is `12x0e+1x1o+1x2e` with shape `[N,20]`. The `1:` slice
+removes the `l=0` (`1x0e`) component.
+Code: [`trajcast/model/models.py:175-186`](../../../trajcast/model/models.py#L175-L186),
+[`trajcast/model/models.py:297-303`](../../../trajcast/model/models.py#L297-L303).
+
+`LinearInit` then mixes feature channels of identical irreps into `C` channels per
+spherical-harmonic irrep:
+
+$$
+\mathbf{h}^{(0)}_i
+= \mathbf{W}^{(0)}_{\mathrm{init}}\,\mathbf{h}^{(0,\mathrm{raw})}_i
+\in \mathbb{R}^{\,C(L+1)^2},
+\qquad
+\mathrm{irreps\ out} = \bigoplus_{l=0}^{L} C\times(l,(-1)^l).
+$$
+
+Input: raw `node_features`
+`[N, Z+R_v+(L+1)^2-1]` (irreps
+`Z x 0e + R_v x 0e + sum_{l=1}^{L} 1 x (l,(-1)^l)`); output: `node_features`
+`[N, C(L+1)^2]` (irreps `C x 0e + C x 1o + C x 2e` for `L=2`; for the reference
+configuration `[N,20] -> [N,576]`). The e3nn linear layer is block-diagonal per irrep
+and has no bias.
+Code: [`trajcast/model/models.py:305-318`](../../../trajcast/model/models.py#L305-L318),
+[`trajcast/nn/_tensor_self_interactions.py:65-75`](../../../trajcast/nn/_tensor_self_interactions.py#L65-L75),
+[`trajcast/nn/_wrapper_ops.py:190-229`](../../../trajcast/nn/_wrapper_ops.py#L190-L229).
+
 </details>
