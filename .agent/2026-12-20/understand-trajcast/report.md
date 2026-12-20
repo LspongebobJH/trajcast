@@ -347,4 +347,262 @@ Code: [`trajcast/model/models.py:305-318`](../../../trajcast/model/models.py#L30
 [`trajcast/nn/_tensor_self_interactions.py:65-75`](../../../trajcast/nn/_tensor_self_interactions.py#L65-L75),
 [`trajcast/nn/_wrapper_ops.py:190-229`](../../../trajcast/nn/_wrapper_ops.py#L190-L229).
 
+### Residual conditioned message-passing layer
+
+`EfficientTrajCastModel` stacks `K = num_mp_layers` instances of
+`ResidualConditionedMessagePassingLayer`. Every layer has the same structure. Layer `k`
+(`k = 0,...,K-1`) consumes node features `h^(k)_i` with shape `[N,D_k]` and produces
+`h^(k+1)_i` with shape `[N,D_out]`:
+
+- `k=0`: `h^(0)_i` comes from `LinearInit`, with irreps
+  `64x0e+64x1o+64x2e` and `D_0 = 576` for the reference configuration (`C=64`, `L=2`).
+- `k>=1`: `h^(k)_i` is the previous layer output, with irreps
+  `64x0o+64x0e+64x1o+64x1e+64x2o+64x2e` and `D_k = 1152`.
+- All layers output the same `D_out = 2C(L+1)^2` irreps
+  `sum_{l=0}^{L} (C x lo + C x le)` (`[N,1152]` in the reference configuration).
+
+The layer class is defined at
+[`trajcast/nn/_message_passing.py:264-446`](../../../trajcast/nn/_message_passing.py#L264-L446),
+and the stack is built at
+[`trajcast/model/models.py:328-358`](../../../trajcast/model/models.py#L328-L358).
+
+#### Edge weights and edge message
+
+The edge-length embedding is passed through a per-edge MLP to produce the weights of
+the edge depthwise tensor product:
+
+$$
+\mathbf{w}^{(k,e)}_{ij}
+= \mathrm{MLP}^{(k)}_e\big(\mathbf{e}^{\mathrm{len}}_{ij}\big)
+\in \mathbb{R}^{P^{(k)}_e},
+\qquad
+P^{(k)}_e = C \, N^{(k)}_{\mathrm{paths},e}.
+$$
+
+Input: `edge_lengths_embedding` `[M,R_e]`; output: weights `[M,P_e]`. The MLP is a
+`FullyConnectedNet` `[R_e, 64, 64, 64, P_e]` with `SiLU` activations in the reference
+configuration (from `edge_mlp_kwargs`). For the reference configuration (`L=2`),
+layer 0 has 15 CG paths so `P_e = 960`, while layers `k>=1` have 30 CG paths so
+`P_e = 1920`.
+Code: [`trajcast/nn/_message_passing.py:394`](../../../trajcast/nn/_message_passing.py#L394),
+[`trajcast/nn/_message_passing.py:106-111`](../../../trajcast/nn/_message_passing.py#L106-L111),
+[`trajcast/utils/misc.py:450-467`](../../../trajcast/utils/misc.py#L450-L467),
+[`trajcast/nn/_message_passing.py:95-102`](../../../trajcast/nn/_message_passing.py#L95-L102).
+
+The depthwise tensor product builds the directed edge messages from sender node
+features and edge spherical harmonics:
+
+$$
+\mathbf{m}^{(k)}_{ij}
+= \mathrm{DTP}^{(k)}_e\big(
+    \mathbf{h}^{(k)}_j,\;
+    \mathbf{Y}(\hat{\mathbf{r}}_{ij});\;
+    \mathbf{w}^{(k,e)}_{ij}
+  \big)
+\in \mathbb{R}^{D^{(k)}_{m,e}}.
+$$
+
+Input: sender node features `[M,D_k]`, edge spherical harmonics `[M,(L+1)^2]`,
+weights `[M,P_e]`; output: messages `[M,D^(k)_m,e]` (reference: `[M,3264]` layer 0,
+`[M,6528]` layers `k>=1`).
+Code: [`trajcast/nn/_message_passing.py:398-411`](../../../trajcast/nn/_message_passing.py#L398-L411),
+[`trajcast/nn/_tensor_cross_interactions.py:18-64`](../../../trajcast/nn/_tensor_cross_interactions.py#L18-L64),
+[`trajcast/nn/_wrapper_ops.py:232-279`](../../../trajcast/nn/_wrapper_ops.py#L232-L279).
+
+Componentwise, for a path `p` from input irrep `(l_1,p_1)` (node features, channel
+`u=1,...,C`) and `(l_2,p_2)` (edge spherical harmonics, multiplicity 1) to output
+`(l_3,p_3)` with `|l_1-l_2| <= l_3 <= l_1+l_2`, `l_3 <= L`, and `p_3 = p_1 p_2`:
+
+$$
+\big[\mathbf{m}^{(k)}_{ij}\big]_{p,u,m_3}
+= \sqrt{2l_3+1}
+\sum_{m_1=-l_1}^{l_1}\sum_{m_2=-l_2}^{l_2}
+C^{l_3 m_3}_{l_1 m_1\,l_2 m_2}\;
+w^{(k,e)}_{ij,p,u}\;
+\big[\mathbf{h}^{(k)}_j\big]_{(l_1,p_1),u,m_1}\;
+\big[\mathbf{Y}(\hat{\mathbf{r}}_{ij})\big]_{(l_2,p_2),1,m_2},
+$$
+
+where `C^{...}` is the Clebsch-Gordan coefficient and `sqrt(2l_3+1)` is e3nn's
+component-normalization path weight for a single path per output entry. Inputs:
+node features selected by sender indices `[M,D_k]`, edge spherical harmonics
+`[M,(L+1)^2]`, weights `[M,P_e]`; output: messages `[M,D^(k)_m,e]`. For the reference
+configuration, `D_m,e = 3264` for layer 0 and `D_m,e = 6528` for layers `k>=1`.
+Code: [`trajcast/nn/_message_passing.py:398-411`](../../../trajcast/nn/_message_passing.py#L398-L411),
+[`trajcast/nn/_tensor_cross_interactions.py:18-64`](../../../trajcast/nn/_tensor_cross_interactions.py#L18-L64),
+[`trajcast/nn/_wrapper_ops.py:232-279`](../../../trajcast/nn/_wrapper_ops.py#L232-L279).
+
+#### Pooling and linear contraction
+
+Messages are summed over incoming neighbors and divided by `N_bar = avg_num_neighbors`:
+
+$$
+\mathbf{m}^{(k)}_i
+= \frac{1}{\bar{N}}\sum_{j\in\mathcal{N}(i)}\mathbf{m}^{(k)}_{ij}
+\in \mathbb{R}^{D^{(k)}_{m,e}}.
+$$
+
+Input: messages `[M,D^(k)_m,e]`, receiver indices `[M]`; output: pooled messages
+`[N,D^(k)_m,e]`.
+Code: [`trajcast/nn/_message_passing.py:413-419`](../../../trajcast/nn/_message_passing.py#L413-L419).
+
+A block-diagonal linear contraction then maps the pooled message to the target layer
+irreps that are reachable from the edge tensor product:
+
+$$
+\mathbf{z}^{(k)}_i
+= \mathbf{W}^{(k)}_{\mathrm{contract}}\,\mathbf{m}^{(k)}_i
+\in \mathbb{R}^{D^{(k)}_c}.
+$$
+
+Input: pooled messages `[N,D^(k)_m,e]`; output: contracted messages `[N,D^(k)_c]`.
+For the reference configuration, layer 0 has output irreps
+`64x0e+64x1o+64x1e+64x2o+64x2e` (`[N,1088]`; the unreachable `0o` irrep is excluded),
+while layers `k>=1` use all six irreps and `[N,1152]`.
+Code: [`trajcast/nn/_message_passing.py:292-303`](../../../trajcast/nn/_message_passing.py#L292-L303),
+[`trajcast/nn/_message_passing.py:421`](../../../trajcast/nn/_message_passing.py#L421),
+[`trajcast/nn/_wrapper_ops.py:190-229`](../../../trajcast/nn/_wrapper_ops.py#L190-L229).
+
+#### Velocity conditioning
+
+The velocity-norm embedding produces the weights of the second depthwise tensor
+product:
+
+$$
+\mathbf{w}^{(k,v)}_i
+= \mathrm{MLP}^{(k)}_v(\mathbf{u}_i)
+\in \mathbb{R}^{P^{(k)}_v},
+\qquad
+P^{(k)}_v = C \, N^{(k)}_{\mathrm{paths},v}.
+$$
+
+Input: `velocities_norm_embedding` `[N,R_v]`; output: per-node weights
+`[N,P_v]`. The MLP is `[R_v, 64, 64, 64, P_v]` with `SiLU` in the reference
+configuration. For `L=2`, layer 0 has 27 paths (`P_v = 1728`), layers `k>=1` have
+30 paths (`P_v = 1920`).
+Code: [`trajcast/nn/_message_passing.py:424`](../../../trajcast/nn/_message_passing.py#L424),
+[`trajcast/nn/_message_passing.py:316-321`](../../../trajcast/nn/_message_passing.py#L316-L321),
+[`trajcast/utils/misc.py:450-467`](../../../trajcast/utils/misc.py#L450-L467),
+[`trajcast/nn/_message_passing.py:306-313`](../../../trajcast/nn/_message_passing.py#L306-L313).
+
+The contracted messages are combined with the velocity spherical harmonics:
+
+$$
+\boldsymbol{\epsilon}^{(k)}_i
+= \mathrm{DTP}^{(k)}_v\big(
+    \mathbf{z}^{(k)}_i,\;
+    \mathbf{Y}(\hat{\mathbf{v}}_i);\;
+    \mathbf{w}^{(k,v)}_i
+  \big)
+\in \mathbb{R}^{D^{(k)}_v}.
+$$
+
+This uses the same depthwise Clebsch-Gordan tensor-product rule as the edge message,
+with input irrep set `linear_contract_out` and multiplicity `C`. Inputs: contracted
+messages `[N,D^(k)_c]`, velocity spherical harmonics `[N,(L+1)^2]`, weights
+`[N,P_v]`; output: `[N,D^(k)_v]`. For the reference configuration, `D_v = 5952` for
+layer 0 and `D_v = 6528` for layers `k>=1`.
+Code: [`trajcast/nn/_message_passing.py:424-428`](../../../trajcast/nn/_message_passing.py#L424-L428),
+[`trajcast/nn/_tensor_cross_interactions.py:18-64`](../../../trajcast/nn/_tensor_cross_interactions.py#L18-L64).
+
+#### Linear update and gated non-linearity
+
+A linear update maps the velocity-conditioned message to the gate input irreps:
+
+$$
+\tilde{\mathbf{y}}^{(k)}_i
+= \mathbf{W}^{(k)}_{\mathrm{upd}}\,\boldsymbol{\epsilon}^{(k)}_i
+\in \mathbb{R}^{D_{\mathrm{upd}}},
+\qquad
+D_{\mathrm{upd}} = 2CL + 2C + 2C\sum_{l=1}^{L}(2l+1).
+$$
+
+Input: `[N,D^(k)_v]`; output: `[N,D_upd]`. For `L=2`, `C=64`, the output irreps are
+`64x0o+320x0e+64x1o+64x1e+64x2o+64x2e` (`D_upd = 1408`), containing `2CL = 256` gate
+scalars, `C` odd scalar pass-through channels, `C` even scalar pass-through channels,
+and `2CL = 256` gated irrep channels (`C x lo + C x le` for `l=1,2`).
+Code: [`trajcast/nn/_message_passing.py:338-353`](../../../trajcast/nn/_message_passing.py#L338-L353),
+[`trajcast/nn/_message_passing.py:363-367`](../../../trajcast/nn/_message_passing.py#L363-L367),
+[`trajcast/nn/_message_passing.py:431`](../../../trajcast/nn/_message_passing.py#L431),
+[`trajcast/utils/misc.py:258-360`](../../../trajcast/utils/misc.py#L258-L360).
+
+Write `y_tilde = (s^(k)_{0o}, s^(k)_{0e}, g^(k), z^(k,gated))`, where the scalar
+pass-through channels have length `C` each, the gates `g^(k)_i` have length `2CL`, and
+`z^(k,gated)` contains `2CL` higher-order irrep channel vectors. The gated
+non-linearity applies scalar activations and multiplies every gated irrep channel by an
+activated gate scalar:
+
+$$
+\mathbf{a}^{(k)}_i
+= \Big(
+   \phi_{0o}\big(\mathbf{s}^{(k)}_{i,0o}\big),\;
+   \phi_{0e}\big(\mathbf{s}^{(k)}_{i,0e}\big),\;
+   \big\{\,\sigma\big(g^{(k)}_{i,a}\big)\,
+      \mathbf{z}^{(k,\mathrm{gated})}_{i,a}\,\big\}_{a=1}^{2CL}
+ \Big)
+\in \mathbb{R}^{D_{\mathrm{out}}}.
+$$
+
+Input: `[N,D_upd]`; output: `[N,D_out]`. In the reference configuration
+`phi_0o = tanh`, `phi_0e = SiLU`, `sigma = SiLU` (from `nl_gate_kwargs`), and output
+irreps are `64x0o+64x0e+64x1o+64x1e+64x2o+64x2e` (`[N,1152]`). The scalar-only
+irreps are passed through their activations; each of the `2CL` gate scalars scales the
+corresponding higher-order irrep channel vector equivariantly.
+Code: [`trajcast/nn/_message_passing.py:381-390`](../../../trajcast/nn/_message_passing.py#L381-L390),
+[`trajcast/nn/_message_passing.py:431-441`](../../../trajcast/nn/_message_passing.py#L431-L441),
+[`trajcast/nn/_non_linearity.py:134-153`](../../../trajcast/nn/_non_linearity.py#L134-L153),
+[`trajcast/nn/_wrapper_ops.py:328-371`](../../../trajcast/nn/_wrapper_ops.py#L328-L371).
+
+#### Species-conditioned residual and layer update
+
+The residual path applies a fully connected tensor product of the previous node
+features with the species one-hot vector:
+
+$$
+\mathbf{r}^{(k)}_i
+= \mathrm{FCTP}^{(k)}_{\mathrm{res}}\big(\mathbf{h}^{(k)}_i,\mathbf{q}_i\big)
+\in \mathbb{R}^{D_{\mathrm{out}}}.
+$$
+
+Input: `node_features` `[N,D_k]` and `atom_type_embedding` `[N,Z]`; output:
+residual `[N,D_out]` (reference `[N,1152]`).
+Code: [`trajcast/nn/_message_passing.py:371-378`](../../../trajcast/nn/_message_passing.py#L371-L378),
+[`trajcast/nn/_message_passing.py:434-437`](../../../trajcast/nn/_message_passing.py#L434-L437),
+[`trajcast/nn/_wrapper_ops.py:282-325`](../../../trajcast/nn/_wrapper_ops.py#L282-L325).
+
+For every output irrep `(l,p)` and channel `u=1,...,C`:
+
+$$
+\big[\mathbf{r}^{(k)}_i\big]_{(l,p),u,m}
+= \sqrt{\frac{2l+1}{C\,Z}}
+\sum_{v=1}^{C}\sum_{b=1}^{Z}
+\mathcal{W}^{(k,l,p)}_{v,b,u}\,
+\big[\mathbf{h}^{(k)}_i\big]_{(l,p),v,m}\,q_{i,b},
+$$
+
+where the weight tensor has shape `[C,Z,C]` per reachable output irrep (e3nn
+fully-connected tensor product; for layer 0, output irreps not reachable from the
+initial `0e/1o/2e` input irreps are zero). Input: `node_features` `[N,D_k]` and
+`atom_type_embedding` `[N,Z]`; output: residual `[N,D_out]`. For the reference
+configuration, layer 0 has 3 reachable paths and `49152` weights; later layers have 6
+paths and `98304` weights.
+Code: [`trajcast/nn/_message_passing.py:371-378`](../../../trajcast/nn/_message_passing.py#L371-L378),
+[`trajcast/nn/_message_passing.py:434-437`](../../../trajcast/nn/_message_passing.py#L434-L437),
+[`trajcast/nn/_wrapper_ops.py:282-325`](../../../trajcast/nn/_wrapper_ops.py#L282-L325).
+
+Finally, the gated update and the species residual are added and the result is divided
+by `sqrt(2)`:
+
+$$
+\mathbf{h}^{(k+1)}_i
+= \frac{1}{\sqrt{2}}\big(
+    \mathbf{a}^{(k)}_i + \mathbf{r}^{(k)}_i
+  \big)
+\in \mathbb{R}^{D_{\mathrm{out}}}.
+$$
+
+Input: gated update `[N,D_out]` and residual `[N,D_out]`; output: next
+`node_features` `[N,D_out]` (reference `[N,1152]`).
+Code: [`trajcast/nn/_message_passing.py:439-444`](../../../trajcast/nn/_message_passing.py#L439-L444).
+
 </details>
