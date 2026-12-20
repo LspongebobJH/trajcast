@@ -942,35 +942,51 @@ flowchart TB
   CONS -->|"out = ConservationLayer(target, r, v, atomic masses)"| OUT
 ```
 
-#### Expanded K-layer message passing
+#### Internal information flow of each message-passing layer
 
-The reference configuration has `K = 5` message-passing layers. The diagram below
-shows each layer in the chain and the node feature after every layer. `h^(0)` has
-only `0e/1o/2e` irreps (`[N,576]`); every later `h^(k)` and the final `h^(K)` have
-all six irreps (`[N,1152]`). Each layer receives the same conditioning feature fields
-(`e_len`, `Y(r_hat)`, `u`, `Y(v_hat)`, `q`) but has layer-specific learnable weights.
-For general `K`, the chain repeats identically up to layer `K-1`.
+The diagram below shows the feature-level flow inside one
+`ResidualConditionedMessagePassingLayer`; the same internal flow applies to every
+layer `k = 0,...,K-1`. Only feature tensors and their processing are shown: the
+per-edge messages `m_ij` and pooled node messages `m_i` are internal layer features,
+while tensor-product weights, gate scalars, and other constants are folded into the
+arrow labels. Layer 0 starts from `h^(0)` with irreps `64x0e+64x1o+64x2e`
+(`[N,576]`); layers `k>=1` start and end with all six irreps (`[N,1152]`).
 
 ```mermaid
-flowchart LR
-  COND["conditioning features: e_len, Y(r_hat), u, Y(v_hat), q"]
+flowchart TB
+  subgraph IN["Features entering layer k"]
+    HK_IN["node_features h^(k)"]
+    ELEN["edge_lengths_embedding e_len"]
+    SHEDGE["sh_embedding_edge_vectors Y(r_hat)"]
+    UVEL["velocities_norm_embedding u"]
+    SHVEL["sh_embedding_velocities Y(v_hat)"]
+    Q["atom_type_embedding q"]
+  end
 
-  H0["node_features h^(0) [N,576]"] --> L0["ResidualConditionedMessagePassingLayer 0"]
-  L0 --> H1["node_features h^(1) [N,1152]"]
-  H1 --> L1["ResidualConditionedMessagePassingLayer 1"]
-  L1 --> H2["node_features h^(2) [N,1152]"]
-  H2 --> L2["ResidualConditionedMessagePassingLayer 2"]
-  L2 --> H3["node_features h^(3) [N,1152]"]
-  H3 --> L3["ResidualConditionedMessagePassingLayer 3"]
-  L3 --> H4["node_features h^(4) [N,1152]"]
-  H4 --> L4["ResidualConditionedMessagePassingLayer 4"]
-  L4 --> HK["node_features h^(K)=h^(5) [N,1152]"]
+  subgraph MID["Internal layer features"]
+    MIJ["edge messages m^(k)_ij"]
+    MI["pooled messages m^(k)_i"]
+    ZI["contracted messages z^(k)_i"]
+    EPS["velocity-conditioned messages epsilon^(k)_i"]
+    A["gated node features a^(k)_i"]
+    R["species residual r^(k)_i"]
+  end
 
-  COND -.-> L0
-  COND -.-> L1
-  COND -.-> L2
-  COND -.-> L3
-  COND -.-> L4
+  HK_OUT["node_features h^(k+1)"]
+
+  HK_IN -->|"m_ij = DTP(h_j^(k), Y(r_hat); w_e)"| MIJ
+  SHEDGE -->|"Y(r_hat)"| MIJ
+  ELEN -->|"w_e = MLP_e(e_len)"| MIJ
+  MIJ -->|"m_i = sum_j m_ij / N_bar"| MI
+  MI -->|"z_i = Linear_contraction(m_i)"| ZI
+  ZI -->|"epsilon_i = DTP(z_i, Y(v_hat); w_v)"| EPS
+  SHVEL -->|"Y(v_hat)"| EPS
+  UVEL -->|"w_v = MLP_v(u)"| EPS
+  EPS -->|"a_i = Gate(Linear_update(epsilon_i))"| A
+  HK_IN -->|"FCTP with species q"| R
+  Q -->|"species one_hot"| R
+  A -->|"h^(k+1) = (a_i + r_i) / sqrt(2)"| HK_OUT
+  R --> HK_OUT
 ```
 
 ### Shape and irreps for the reference configuration
