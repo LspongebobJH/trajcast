@@ -880,7 +880,9 @@ shape probe was run, so all verified shapes use `o3_backend="e3nn"`.
 The diagram follows only input features and learnable embeddings, vectors, and
 features. Intermediate quantities such as tensor-product weights, pooled messages,
 gate scalars, and residuals are omitted; arrow labels give the processing that
-produces the target feature from its inputs.
+produces the target feature from its inputs. The message tensor `m_ij`/`m_i` is an
+intermediate per-layer feature and is not listed; the `m` in the input graph is the
+atomic mass field used only by the conservation layer.
 
 ```mermaid
 flowchart TB
@@ -889,7 +891,7 @@ flowchart TB
     EDGE["edge_index, shifts"]
     Z["atom types z"]
     V["velocities v"]
-    MASS["masses m"]
+    MASS["atomic masses"]
   end
 
   subgraph EMBED["Embeddings, vectors, and features"]
@@ -937,7 +939,38 @@ flowchart TB
   POS --> CONS
   V --> CONS
   MASS --> CONS
-  CONS -->|"out = ConservationLayer(target, r, v, m)"| OUT
+  CONS -->|"out = ConservationLayer(target, r, v, atomic masses)"| OUT
+```
+
+#### Expanded K-layer message passing
+
+The reference configuration has `K = 5` message-passing layers. The diagram below
+shows each layer in the chain and the node feature after every layer. `h^(0)` has
+only `0e/1o/2e` irreps (`[N,576]`); every later `h^(k)` and the final `h^(K)` have
+all six irreps (`[N,1152]`). Each layer receives the same conditioning feature fields
+(`e_len`, `Y(r_hat)`, `u`, `Y(v_hat)`, `q`) but has layer-specific learnable weights.
+For general `K`, the chain repeats identically up to layer `K-1`.
+
+```mermaid
+flowchart LR
+  COND["conditioning features: e_len, Y(r_hat), u, Y(v_hat), q"]
+
+  H0["node_features h^(0) [N,576]"] --> L0["ResidualConditionedMessagePassingLayer 0"]
+  L0 --> H1["node_features h^(1) [N,1152]"]
+  H1 --> L1["ResidualConditionedMessagePassingLayer 1"]
+  L1 --> H2["node_features h^(2) [N,1152]"]
+  H2 --> L2["ResidualConditionedMessagePassingLayer 2"]
+  L2 --> H3["node_features h^(3) [N,1152]"]
+  H3 --> L3["ResidualConditionedMessagePassingLayer 3"]
+  L3 --> H4["node_features h^(4) [N,1152]"]
+  H4 --> L4["ResidualConditionedMessagePassingLayer 4"]
+  L4 --> HK["node_features h^(K)=h^(5) [N,1152]"]
+
+  COND -.-> L0
+  COND -.-> L1
+  COND -.-> L2
+  COND -.-> L3
+  COND -.-> L4
 ```
 
 ### Shape and irreps for the reference configuration
