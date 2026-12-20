@@ -2,7 +2,7 @@
 
 Protocol (from GeoTDM conditional MD17):
 - 1000 test windows of 30 frames each, frames 0..9 given, predict frames 10..29.
-- Starting from frame 9 (position + causal BDF2 velocity), roll out 20 one-step
+- Starting from frame 9 (position + stored central-difference velocity), roll out 20 one-step
   predictions (K=1; TrajCast is deterministic).
 - ADE = mean over predicted frames (20) and atoms of ||x_pred - x_gt||_2,
   FDE = mean over atoms of ||x_pred - x_gt||_2 at the final predicted frame,
