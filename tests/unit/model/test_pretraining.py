@@ -1,6 +1,11 @@
+import math
+import os
+import tempfile
 import unittest
 
+import ase.io
 import torch
+import yaml
 from e3nn.o3 import Irreps
 from torch_geometric.data import Batch
 
@@ -23,8 +28,13 @@ from trajcast.model.models import EfficientTrajCastModel
 from trajcast.model.pretraining import (
     GeometryPretrainingLoss,
     GeometryPretrainingModel,
+    GeometryPretrainingTrainer,
     GatedScalarMLP,
     scalar_component_indices,
+)
+from trajcast.utils.misc import (
+    convert_ase_atoms_to_dictionary,
+    format_values_in_dictionary,
 )
 
 
@@ -612,6 +622,157 @@ class TestGeometryPretrainingLoss(unittest.TestCase):
             GeometryPretrainingLoss(weights={"edge_vector": -1.0})
         with self.assertRaises(ValueError):
             GeometryPretrainingLoss(signals=[])
+
+
+def make_aspirin_graphs(num_frames=2):
+    frames = ase.io.read(
+        "tests/unit/data/data/aspirin_energy.extxyz",
+        index=f":{num_frames}",
+        format="extxyz",
+    )
+    if not isinstance(frames, list):
+        frames = [frames]
+    atom_type_mapper = {1: 0, 6: 1, 8: 2}
+    graphs = []
+    for frame in frames:
+        atoms_dict = format_values_in_dictionary(
+            convert_ase_atoms_to_dictionary(frame)
+        )
+        graphs.append(
+            AtomicGraph.from_atoms_dict(
+                atoms_dict=atoms_dict,
+                r_cut=5.0,
+                atom_type_mapper=atom_type_mapper,
+            )
+        )
+    return graphs
+
+
+def make_trainer_config(
+    num_epochs=1,
+    batch_size=2,
+    model_save_path=None,
+    extra_training=None,
+):
+    config = {
+        "model": make_backbone_config(
+            num_hidden_channels=8,
+            num_mp_layers=1,
+            num_chem_elements=3,
+        ),
+        "data": {},
+        "training": {
+            "seed": 42,
+            "device": "cpu",
+            "batch_size": batch_size,
+            "num_epochs": num_epochs,
+            "optimizer": "adam",
+            "optimizer_settings": {"lr": 0.01},
+            "max_grad_norm": 1.0,
+        },
+    }
+    config["model"]["pretraining"] = {
+        "max_pseudo_timestep": 1,
+        "v_scale": 0.1,
+        "pseudo_timestep": 1.0,
+        "signals": ["edge_vector", "edge_length", "three_body_angle"],
+        "head_channels": 8,
+        "head_hidden_channels": 8,
+        "activation": "silu",
+    }
+    if model_save_path is not None:
+        config["training"]["model_save_path"] = model_save_path
+    if extra_training:
+        config["training"].update(extra_training)
+    return config
+
+
+class TestGeometryPretrainingTrainer(unittest.TestCase):
+    def test_one_epoch_training_smoke_on_aspirin_data(self):
+        graphs = make_aspirin_graphs(num_frames=2)
+        trainer = GeometryPretrainingTrainer(
+            make_trainer_config(num_epochs=1, batch_size=2),
+            dataset=graphs,
+        )
+        initial_weights = {
+            name: parameter.detach().clone()
+            for name, parameter in trainer.model.named_parameters()
+        }
+
+        history = trainer.train()
+
+        self.assertEqual(len(history), 1)
+        self.assertTrue(math.isfinite(history[0]))
+        self.assertGreaterEqual(history[0], 0.0)
+        self.assertTrue(
+            any(
+                not torch.equal(initial_weights[name], parameter)
+                for name, parameter in trainer.model.named_parameters()
+            )
+        )
+
+    def test_model_save_path_writes_state_dict(self):
+        graphs = make_aspirin_graphs(num_frames=1)
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            save_path = os.path.join(tmp_dir, "nested", "model.pt")
+            trainer = GeometryPretrainingTrainer(
+                make_trainer_config(
+                    num_epochs=1, batch_size=1, model_save_path=save_path
+                ),
+                dataset=graphs,
+            )
+            trainer.train()
+            self.assertTrue(os.path.exists(save_path))
+            loaded_model = GeometryPretrainingModel(
+                config=trainer.config["model"]
+            )
+            loaded_model.load_state_dict(
+                torch.load(save_path, map_location="cpu")
+            )
+
+    def test_build_from_yaml(self):
+        graphs = make_aspirin_graphs(num_frames=1)
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            yaml_path = os.path.join(tmp_dir, "config.yaml")
+            with open(yaml_path, "w") as file:
+                yaml.safe_dump(make_trainer_config(), file)
+            trainer = GeometryPretrainingTrainer.build_from_yaml(
+                yaml_path, dataset=graphs
+            )
+            self.assertEqual(len(trainer.train()), 1)
+
+        with self.assertRaises(FileNotFoundError):
+            GeometryPretrainingTrainer.build_from_yaml(
+                "does_not_exist.yaml", dataset=graphs
+            )
+
+    def test_requires_velocities_and_valid_training_config(self):
+        graph_without_velocities = AtomicGraph(
+            pos=torch.zeros(2, 3),
+            edge_index=torch.tensor([[0], [1]], dtype=torch.long),
+            shifts=torch.zeros(1, 3),
+            atom_types=torch.tensor([[0], [1]], dtype=torch.long),
+        )
+        with self.assertRaises(KeyError):
+            GeometryPretrainingTrainer(
+                make_trainer_config(), dataset=[graph_without_velocities]
+            )
+
+        graphs = make_aspirin_graphs(num_frames=1)
+        with self.assertRaises(ValueError):
+            GeometryPretrainingTrainer(
+                make_trainer_config(extra_training={"unknown": 1}),
+                dataset=graphs,
+            )
+        with self.assertRaises(ValueError):
+            GeometryPretrainingTrainer(
+                make_trainer_config(), dataset=[]
+            )
+        with self.assertRaises(KeyError):
+            GeometryPretrainingTrainer(
+                make_trainer_config(extra_training={"optimizer": "rmsprop"}),
+                dataset=graphs,
+            )
 
 
 if __name__ == "__main__":

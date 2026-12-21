@@ -6,11 +6,15 @@ angles from the final node embedding ``h_i^t`` and final edge message ``m_ij^K``
 """
 
 import copy
+import logging
+import os
 from typing import Dict, List, Optional, Sequence
 
 import torch
 import torch.nn as nn
+import yaml
 from e3nn.o3 import Irreps
+from torch_geometric.loader import DataLoader
 
 from trajcast.data._keys import (
     EDGE_MESSAGES_KEY,
@@ -26,6 +30,7 @@ from trajcast.data._keys import (
     VELOCITIES_KEY,
 )
 from trajcast.data.atomic_graph import AtomicGraph
+from trajcast.data.dataset import AtomicGraphDataset
 from trajcast.data.pseudo_trajectory import (
     compute_pseudo_geometry_targets_from_graph,
     sample_pseudo_velocities,
@@ -345,3 +350,144 @@ class GeometryPretrainingLoss(torch.nn.Module):
             self.weights[signal] * loss for signal, loss in losses.items()
         ]
         return torch.stack(weighted_losses).sum()
+
+
+class GeometryPretrainingTrainer:
+    """Minimal trainer for ``GeometryPretrainingModel``.
+
+    Config keys are ``model`` (backbone keys plus a ``pretraining`` dict), ``data``
+    (``AtomicGraphDataset`` kwargs), and ``training`` with ``seed``, ``device``,
+    ``batch_size``, ``num_epochs``, ``optimizer``, ``optimizer_settings``,
+    ``max_grad_norm``, and optional ``model_save_path``.
+    """
+
+    _allowed_train_attrs = {
+        "seed",
+        "device",
+        "batch_size",
+        "num_epochs",
+        "optimizer",
+        "optimizer_settings",
+        "max_grad_norm",
+        "model_save_path",
+    }
+
+    def __init__(self, config: Dict, dataset=None) -> None:
+        self.config = config
+        train_config = dict(config.get("training", {}))
+        unknown_keys = set(train_config) - self._allowed_train_attrs
+        if unknown_keys:
+            raise ValueError(
+                f"Training keys not allowed: {sorted(unknown_keys)}."
+            )
+
+        model_config = dict(config["model"])
+        pretraining_config = dict(model_config.get("pretraining", {}))
+
+        precision = model_config.get("precision", 32)
+        if precision not in (32, 64):
+            raise ValueError("precision must be 32 or 64.")
+        torch.set_default_dtype(
+            torch.float64 if precision == 64 else torch.float32
+        )
+
+        self.seed = int(train_config.get("seed", 42))
+        torch.manual_seed(self.seed)
+        if torch.cuda.is_available():
+            torch.cuda.manual_seed(self.seed)
+
+        self.device = torch.device(train_config.get("device", "cpu"))
+        self.batch_size = int(train_config.get("batch_size", 1))
+        self.num_epochs = int(train_config.get("num_epochs", 1))
+        if self.batch_size <= 0 or self.num_epochs < 0:
+            raise ValueError("batch_size must be positive and num_epochs >= 0.")
+
+        if dataset is None:
+            self.dataset = AtomicGraphDataset(**config["data"])
+        else:
+            self.dataset = dataset
+        if len(self.dataset) == 0:
+            raise ValueError("The pretraining dataset is empty.")
+        first_graph = self.dataset[0]
+        if VELOCITIES_KEY not in first_graph.to_dict():
+            raise KeyError(
+                "Pretraining graphs must contain a 'velocities' field."
+            )
+
+        self.model = GeometryPretrainingModel(config=model_config).to(
+            self.device
+        )
+        self.loss_function = GeometryPretrainingLoss(
+            signals=self.model.signals,
+            weights=pretraining_config.get("signal_weights"),
+        )
+
+        optimizer_name = str(
+            train_config.get("optimizer", "adam")
+        ).lower()
+        optimizer_map = {
+            "sgd": torch.optim.SGD,
+            "adam": torch.optim.Adam,
+            "adamw": torch.optim.AdamW,
+        }
+        if optimizer_name not in optimizer_map:
+            raise KeyError(f"Unknown optimizer '{optimizer_name}'.")
+        self.optimizer = optimizer_map[optimizer_name](
+            self.model.parameters(),
+            **dict(train_config.get("optimizer_settings", {}) or {}),
+        )
+        self.max_grad_norm = float(
+            train_config.get("max_grad_norm", float("inf"))
+        )
+        self.model_save_path = train_config.get("model_save_path")
+        self.history: List[float] = []
+
+    @classmethod
+    def build_from_yaml(cls, filename: str, *args, **kwargs):
+        if not os.path.exists(filename):
+            raise FileNotFoundError(
+                f"Could not find the file under the path {filename}"
+            )
+        with open(filename, "r") as file:
+            config = yaml.load(file, Loader=yaml.FullLoader)
+        return cls(config=config, *args, **kwargs)
+
+    def _train_epoch(self, data_loader: DataLoader) -> float:
+        self.model.train()
+        running_loss = 0.0
+        num_batches = 0
+        for data_batch in data_loader:
+            data_batch = data_batch.to(self.device)
+            self.optimizer.zero_grad()
+            data_batch = self.model(data_batch)
+            loss = self.loss_function(data_batch)
+            loss.backward()
+            if self.max_grad_norm != float("inf"):
+                torch.nn.utils.clip_grad_norm_(
+                    self.model.parameters(), max_norm=self.max_grad_norm
+                )
+            self.optimizer.step()
+            running_loss += float(loss.detach())
+            num_batches += 1
+        return running_loss / max(num_batches, 1)
+
+    def train(self) -> List[float]:
+        data_loader = DataLoader(
+            self.dataset, batch_size=self.batch_size, shuffle=True
+        )
+        self.history = []
+        for epoch in range(self.num_epochs):
+            epoch_loss = self._train_epoch(data_loader)
+            self.history.append(epoch_loss)
+            logging.info(
+                "Pretraining epoch %d/%d: loss=%.6f",
+                epoch,
+                self.num_epochs,
+                epoch_loss,
+            )
+        if self.model_save_path:
+            directory = os.path.dirname(self.model_save_path)
+            if directory:
+                os.makedirs(directory, exist_ok=True)
+            torch.save(self.model.state_dict(), self.model_save_path)
+        return self.history

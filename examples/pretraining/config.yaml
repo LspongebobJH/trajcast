@@ -1,0 +1,63 @@
+model:
+  num_chem_elements: 3
+  edge_cutoff: 5.0
+  num_edge_rbf: 8
+  num_edge_poly_cutoff: 6
+  num_vel_rbf: 8
+  vel_max: 0.2
+  max_rotation_order: 2
+  num_hidden_channels: 64
+  num_mp_layers: 5
+  avg_num_neighbors: 10.0
+  edge_mlp_kwargs:
+    n_neurons:
+    - 64
+    - 64
+    - 64
+    activation: silu
+  vel_mlp_kwargs:
+    n_neurons:
+    - 64
+    - 64
+    - 64
+    activation: silu
+  nl_gate_kwargs:
+    activation_scalars:
+      o: tanh
+      e: silu
+    activation_gates:
+      e: silu
+  conserve_ang_mom: false
+  pretraining:
+    max_pseudo_timestep: 4
+    v_scale: 0.1
+    pseudo_timestep: 1.0
+    signals:
+    - edge_vector
+    - edge_length
+    - three_body_angle
+    signal_weights:
+      edge_vector: 1.0
+      edge_length: 1.0
+      three_body_angle: 1.0
+    head_channels: 64
+    head_hidden_channels: 64
+    activation: silu
+data:
+  root: tests/unit/data/data
+  name: aspirin_pretraining_example
+  cutoff_radius: 5.0
+  files: aspirin_energy.extxyz
+  atom_type_mapper:
+    1: 0
+    6: 1
+    8: 2
+training:
+  seed: 42
+  device: cpu
+  batch_size: 2
+  num_epochs: 1
+  optimizer: adam
+  optimizer_settings:
+    lr: 0.001
+  max_grad_norm: 1.0
