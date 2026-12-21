@@ -390,7 +390,7 @@ Code: [`trajcast/nn/_message_passing.py:394`](../../../trajcast/nn/_message_pass
 [`trajcast/nn/_message_passing.py:95-102`](../../../trajcast/nn/_message_passing.py#L95-L102).
 
 The depthwise tensor product builds the directed edge messages from sender node
-features and edge spherical harmonics:
+features and edge spherical harmonics (**j is the neighbor and i is the destination**):
 
 $$
 \mathbf{m}^{(k)}_{ij}

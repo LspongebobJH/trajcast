@@ -1,0 +1,3 @@
+# Understand TrajCast model architecture
+
+This task aims to write a `report.md` describing in details using math formula regarding TrajCast model architecture. Formulas should include the shapes of input and output. Eacn formula should have link to the corresponding codes (files and lines). You should check `/mnt/shared-storage-gpfs2/lijiahang1/jobs/trajcast/paper` for paper reference and this codebase.
