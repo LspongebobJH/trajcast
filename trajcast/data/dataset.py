@@ -70,7 +70,9 @@ class AtomicGraphDataset(InMemoryDataset):
             pre_transform=pre_transform,
             pre_filter=pre_filter,
         )
-        self.data, self.slices = torch.load(self.processed_paths[0])
+        self.data, self.slices = torch.load(
+            self.processed_paths[0], weights_only=False
+        )
         self.num_nodes = sum([config.num_nodes for config in self])
 
     @property
