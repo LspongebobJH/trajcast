@@ -6,6 +6,12 @@ TrajCast on MD17 uracil, followed by conditional-generation finetuning.
 
 ## Current status
 
+- **2026-12-22 00-41 HKT**: cosine-LR pretraining COMPLETE: 18/18 `PT_cos_*`
+  runs DONE (0 failed), all 18 best backbones finite; best val MSE range
+  0.9974-1.7422 at 5000 steps. Launched finetuning sweep at 00:41 HKT
+  (Y=100 first: 54 new runs + 3 reused baseline; 19 arms = 18 cosine +
+  baseline; 282 new runs total, one Y at a time). Constant-lr finetuning still
+  deferred.
 - **2026-12-21 22-29 HKT**: user selected **lr=1e-3** for the cosine-LR
   pretraining set after checking pilot curves (1e-3 best 5.9421 vs 1e-4 7.0984
   at 1500 steps). Launched the 18 `PT_cos_*` runs at 22:28 HKT (5000 steps,
@@ -38,7 +44,7 @@ TrajCast on MD17 uracil, followed by conditional-generation finetuning.
 
 ## Experiment registry (finished / running / to do)
 
-Updated 2026-12-21 22-29 HKT.
+Updated 2026-12-22 00-41 HKT.
 
 ### Benchmarks, pilots and smoke runs
 
@@ -86,30 +92,30 @@ Updated 2026-12-21 22-29 HKT.
 | X60_tau2_vs0p1 | `PT_X60_tau2_vs0p1` | DONE | 0.6348 @3200 |
 | X60_tau2_vs0p5 | `PT_X60_tau2_vs0p5` | DONE | 0.5010 @3200 |
 
-### Pretraining — cosine LR (18 runs, 5000 steps, lr 1e-3, running)
+### Pretraining — cosine LR (18 runs, 5000 steps, lr 1e-3, all DONE)
 
 Fixed: CosineAnnealingLR per optimizer step, T_max=5000, eta_min=1e-5, base lr=1e-3 (selected from 1e-3/1e-4 pilots), batch 512, workers 8, pin_memory, eval every 400, seed 100.
 
 | arm | exp name | status | note |
 |---|---|---|---|
-| cos_X100_tau0_vs0p1 | `PT_cos_X100_tau0_vs0p1` | RUNNING (started 22:28) | lr 1e-3, 5000 steps |
-| cos_X100_tau0_vs0p5 | `PT_cos_X100_tau0_vs0p5` | RUNNING (started 22:28) | lr 1e-3, 5000 steps |
-| cos_X100_tau1_vs0p1 | `PT_cos_X100_tau1_vs0p1` | RUNNING (started 22:28) | lr 1e-3, 5000 steps |
-| cos_X100_tau1_vs0p5 | `PT_cos_X100_tau1_vs0p5` | RUNNING (started 22:28) | lr 1e-3, 5000 steps |
-| cos_X100_tau2_vs0p1 | `PT_cos_X100_tau2_vs0p1` | QUEUED | lr 1e-3, 5000 steps |
-| cos_X100_tau2_vs0p5 | `PT_cos_X100_tau2_vs0p5` | QUEUED | lr 1e-3, 5000 steps |
-| cos_X60_tau0_vs0p1 | `PT_cos_X60_tau0_vs0p1` | QUEUED | lr 1e-3, 5000 steps |
-| cos_X60_tau0_vs0p5 | `PT_cos_X60_tau0_vs0p5` | QUEUED | lr 1e-3, 5000 steps |
-| cos_X60_tau1_vs0p1 | `PT_cos_X60_tau1_vs0p1` | QUEUED | lr 1e-3, 5000 steps |
-| cos_X60_tau1_vs0p5 | `PT_cos_X60_tau1_vs0p5` | QUEUED | lr 1e-3, 5000 steps |
-| cos_X60_tau2_vs0p1 | `PT_cos_X60_tau2_vs0p1` | QUEUED | lr 1e-3, 5000 steps |
-| cos_X60_tau2_vs0p5 | `PT_cos_X60_tau2_vs0p5` | QUEUED | lr 1e-3, 5000 steps |
-| cos_X20_tau0_vs0p1 | `PT_cos_X20_tau0_vs0p1` | QUEUED | lr 1e-3, 5000 steps |
-| cos_X20_tau0_vs0p5 | `PT_cos_X20_tau0_vs0p5` | QUEUED | lr 1e-3, 5000 steps |
-| cos_X20_tau1_vs0p1 | `PT_cos_X20_tau1_vs0p1` | QUEUED | lr 1e-3, 5000 steps |
-| cos_X20_tau1_vs0p5 | `PT_cos_X20_tau1_vs0p5` | QUEUED | lr 1e-3, 5000 steps |
-| cos_X20_tau2_vs0p1 | `PT_cos_X20_tau2_vs0p1` | QUEUED | lr 1e-3, 5000 steps |
-| cos_X20_tau2_vs0p5 | `PT_cos_X20_tau2_vs0p5` | QUEUED | lr 1e-3, 5000 steps |
+| cos_X100_tau0_vs0p1 | `PT_cos_X100_tau0_vs0p1` | DONE | 1.4400 @5000 |
+| cos_X100_tau0_vs0p5 | `PT_cos_X100_tau0_vs0p5` | DONE | 1.1146 @5000 |
+| cos_X100_tau1_vs0p1 | `PT_cos_X100_tau1_vs0p1` | DONE | 1.4311 @5000 |
+| cos_X100_tau1_vs0p5 | `PT_cos_X100_tau1_vs0p5` | DONE | 1.1844 @5000 |
+| cos_X100_tau2_vs0p1 | `PT_cos_X100_tau2_vs0p1` | DONE | 1.2627 @5000 |
+| cos_X100_tau2_vs0p5 | `PT_cos_X100_tau2_vs0p5` | DONE | 0.9974 @5000 |
+| cos_X60_tau0_vs0p1 | `PT_cos_X60_tau0_vs0p1` | DONE | 1.1296 @5000 |
+| cos_X60_tau0_vs0p5 | `PT_cos_X60_tau0_vs0p5` | DONE | 1.1892 @5000 |
+| cos_X60_tau1_vs0p1 | `PT_cos_X60_tau1_vs0p1` | DONE | 1.7318 @5000 |
+| cos_X60_tau1_vs0p5 | `PT_cos_X60_tau1_vs0p5` | DONE | 1.2383 @5000 |
+| cos_X60_tau2_vs0p1 | `PT_cos_X60_tau2_vs0p1` | DONE | 1.1542 @5000 |
+| cos_X60_tau2_vs0p5 | `PT_cos_X60_tau2_vs0p5` | DONE | 1.7072 @5000 |
+| cos_X20_tau0_vs0p1 | `PT_cos_X20_tau0_vs0p1` | DONE | 1.5915 @5000 |
+| cos_X20_tau0_vs0p5 | `PT_cos_X20_tau0_vs0p5` | DONE | 1.1007 @5000 |
+| cos_X20_tau1_vs0p1 | `PT_cos_X20_tau1_vs0p1` | DONE | 1.2490 @5000 |
+| cos_X20_tau1_vs0p5 | `PT_cos_X20_tau1_vs0p5` | DONE | 1.1979 @5000 |
+| cos_X20_tau2_vs0p1 | `PT_cos_X20_tau2_vs0p1` | DONE | 1.3537 @5000 |
+| cos_X20_tau2_vs0p5 | `PT_cos_X20_tau2_vs0p5` | DONE | 1.7422 @5000 |
 
 ### Finetuning — finished / reused runs
 
@@ -119,7 +125,7 @@ Fixed: CosineAnnealingLR per optimizer step, T_max=5000, eta_min=1e-5, base lr=1
 | `R2_bs128_lr3e-3_s101` | base | 100 | 101 | DONE (reused) | 0.0614 | 0.0920 | existing reproduction run |
 | `R2_bs128_lr3e-3_s102` | base | 100 | 102 | DONE (reused) | 0.0602 | 0.0912 | existing reproduction run |
 
-### Finetuning — planned runs (282 new; one Y at a time)
+### Finetuning — planned/running runs (282 new; one Y at a time; Y=100 running)
 
 Immediate sweep uses 19 arms (18 cosine-lr pretrained + baseline) x 3 seeds per Y; baseline Y=100 seeds reuse the finished runs above. `--pretrained-ckpt` column gives the best-backbone path for pretrained arms (none for baseline).
 

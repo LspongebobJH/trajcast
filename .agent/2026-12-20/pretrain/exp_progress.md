@@ -98,6 +98,15 @@
   curves and select starting lr themselves. Added `plot_cosine_pilots.py`
   (val total/per-signal curves + table). Cosine sweep will NOT launch until
   user confirms lr.
+- **2026-12-22 00-40 HKT**: Cosine-lr pretraining sweep COMPLETE: 18/18
+  `PT_cos_*` runs DONE (0 failed), 18 best backbones present and all finite;
+  best val MSE range 0.9974 (`X100_tau2_vs0.5`) to 1.7422 (`X20_tau2_vs0.5`).
+  Updated exp_report registry (all cosine rows DONE with values) and marked the
+  cosine checklist item complete.
+- **2026-12-22 00-41 HKT**: Launched 19-arm finetuning sweep (18 cosine arms +
+  baseline) in Y order (Y=100 first: 54 new jobs + 3 reused baseline seeds; 282
+  new runs total). First four Y=100 jobs running on GPUs 0-3 with wandb online
+  and pretrained checkpoints loaded; constant-lr finetuning remains deferred.
 - **2026-12-21 22-29 HKT**: User selected lr=1e-3 with cosine after checking
   pilot curves. Launched the 18 `PT_cos_*` pretraining runs at 22:28 HKT (5000
   steps, T_max=5000, eta_min=1e-5, batch 512, workers 8, pin_memory, eval every
