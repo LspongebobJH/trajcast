@@ -6,6 +6,13 @@ TrajCast on MD17 uracil, followed by conditional-generation finetuning.
 
 ## Current status
 
+- **2026-12-21 22-29 HKT**: user selected **lr=1e-3** for the cosine-LR
+  pretraining set after checking pilot curves (1e-3 best 5.9421 vs 1e-4 7.0984
+  at 1500 steps). Launched the 18 `PT_cos_*` runs at 22:28 HKT (5000 steps,
+  CosineAnnealingLR per step T_max=5000 eta_min=1e-5, batch 512, workers 8,
+  eval every 400); first four X=100 jobs running. Constant-lr sweep 18/18 DONE;
+  finetuning sweep (19 arms: 18 cosine + baseline) planned after cosine
+  pretraining completes; constant-lr finetuning deferred.
 - **2026-12-21 22-24 HKT**: constant-lr pretraining sweep COMPLETE: all 18/18
   runs DONE (0 failed), all 18 best backbones finite; best val MSE range
   0.4448-0.6348 (X20 tau2 final best 0.5601/0.4608). Cosine pilots DONE:
@@ -31,7 +38,7 @@ TrajCast on MD17 uracil, followed by conditional-generation finetuning.
 
 ## Experiment registry (finished / running / to do)
 
-Updated 2026-12-21 22-15 HKT.
+Updated 2026-12-21 22-29 HKT.
 
 ### Benchmarks, pilots and smoke runs
 
@@ -79,30 +86,30 @@ Updated 2026-12-21 22-15 HKT.
 | X60_tau2_vs0p1 | `PT_X60_tau2_vs0p1` | DONE | 0.6348 @3200 |
 | X60_tau2_vs0p5 | `PT_X60_tau2_vs0p5` | DONE | 0.5010 @3200 |
 
-### Pretraining — cosine LR (18 runs, 5000 steps, queued)
+### Pretraining — cosine LR (18 runs, 5000 steps, lr 1e-3, running)
 
-Fixed: CosineAnnealingLR per optimizer step, T_max=5000, eta_min=1e-5, base lr selected from 1e-3/1e-4 pilots, batch 512, workers 8, pin_memory, eval every 400, seed 100.
+Fixed: CosineAnnealingLR per optimizer step, T_max=5000, eta_min=1e-5, base lr=1e-3 (selected from 1e-3/1e-4 pilots), batch 512, workers 8, pin_memory, eval every 400, seed 100.
 
 | arm | exp name | status | note |
 |---|---|---|---|
-| cos_X100_tau0_vs0p1 | `PT_cos_X100_tau0_vs0p1` | QUEUED | starts after constant-lr sweep + lr pilots |
-| cos_X100_tau0_vs0p5 | `PT_cos_X100_tau0_vs0p5` | QUEUED | starts after constant-lr sweep + lr pilots |
-| cos_X100_tau1_vs0p1 | `PT_cos_X100_tau1_vs0p1` | QUEUED | starts after constant-lr sweep + lr pilots |
-| cos_X100_tau1_vs0p5 | `PT_cos_X100_tau1_vs0p5` | QUEUED | starts after constant-lr sweep + lr pilots |
-| cos_X100_tau2_vs0p1 | `PT_cos_X100_tau2_vs0p1` | QUEUED | starts after constant-lr sweep + lr pilots |
-| cos_X100_tau2_vs0p5 | `PT_cos_X100_tau2_vs0p5` | QUEUED | starts after constant-lr sweep + lr pilots |
-| cos_X60_tau0_vs0p1 | `PT_cos_X60_tau0_vs0p1` | QUEUED | starts after constant-lr sweep + lr pilots |
-| cos_X60_tau0_vs0p5 | `PT_cos_X60_tau0_vs0p5` | QUEUED | starts after constant-lr sweep + lr pilots |
-| cos_X60_tau1_vs0p1 | `PT_cos_X60_tau1_vs0p1` | QUEUED | starts after constant-lr sweep + lr pilots |
-| cos_X60_tau1_vs0p5 | `PT_cos_X60_tau1_vs0p5` | QUEUED | starts after constant-lr sweep + lr pilots |
-| cos_X60_tau2_vs0p1 | `PT_cos_X60_tau2_vs0p1` | QUEUED | starts after constant-lr sweep + lr pilots |
-| cos_X60_tau2_vs0p5 | `PT_cos_X60_tau2_vs0p5` | QUEUED | starts after constant-lr sweep + lr pilots |
-| cos_X20_tau0_vs0p1 | `PT_cos_X20_tau0_vs0p1` | QUEUED | starts after constant-lr sweep + lr pilots |
-| cos_X20_tau0_vs0p5 | `PT_cos_X20_tau0_vs0p5` | QUEUED | starts after constant-lr sweep + lr pilots |
-| cos_X20_tau1_vs0p1 | `PT_cos_X20_tau1_vs0p1` | QUEUED | starts after constant-lr sweep + lr pilots |
-| cos_X20_tau1_vs0p5 | `PT_cos_X20_tau1_vs0p5` | QUEUED | starts after constant-lr sweep + lr pilots |
-| cos_X20_tau2_vs0p1 | `PT_cos_X20_tau2_vs0p1` | QUEUED | waiting user lr selection (pilots 1e-3 vs 1e-4) |
-| cos_X20_tau2_vs0p5 | `PT_cos_X20_tau2_vs0p5` | QUEUED | waiting user lr selection (pilots 1e-3 vs 1e-4) |
+| cos_X100_tau0_vs0p1 | `PT_cos_X100_tau0_vs0p1` | RUNNING (started 22:28) | lr 1e-3, 5000 steps |
+| cos_X100_tau0_vs0p5 | `PT_cos_X100_tau0_vs0p5` | RUNNING (started 22:28) | lr 1e-3, 5000 steps |
+| cos_X100_tau1_vs0p1 | `PT_cos_X100_tau1_vs0p1` | RUNNING (started 22:28) | lr 1e-3, 5000 steps |
+| cos_X100_tau1_vs0p5 | `PT_cos_X100_tau1_vs0p5` | RUNNING (started 22:28) | lr 1e-3, 5000 steps |
+| cos_X100_tau2_vs0p1 | `PT_cos_X100_tau2_vs0p1` | QUEUED | lr 1e-3, 5000 steps |
+| cos_X100_tau2_vs0p5 | `PT_cos_X100_tau2_vs0p5` | QUEUED | lr 1e-3, 5000 steps |
+| cos_X60_tau0_vs0p1 | `PT_cos_X60_tau0_vs0p1` | QUEUED | lr 1e-3, 5000 steps |
+| cos_X60_tau0_vs0p5 | `PT_cos_X60_tau0_vs0p5` | QUEUED | lr 1e-3, 5000 steps |
+| cos_X60_tau1_vs0p1 | `PT_cos_X60_tau1_vs0p1` | QUEUED | lr 1e-3, 5000 steps |
+| cos_X60_tau1_vs0p5 | `PT_cos_X60_tau1_vs0p5` | QUEUED | lr 1e-3, 5000 steps |
+| cos_X60_tau2_vs0p1 | `PT_cos_X60_tau2_vs0p1` | QUEUED | lr 1e-3, 5000 steps |
+| cos_X60_tau2_vs0p5 | `PT_cos_X60_tau2_vs0p5` | QUEUED | lr 1e-3, 5000 steps |
+| cos_X20_tau0_vs0p1 | `PT_cos_X20_tau0_vs0p1` | QUEUED | lr 1e-3, 5000 steps |
+| cos_X20_tau0_vs0p5 | `PT_cos_X20_tau0_vs0p5` | QUEUED | lr 1e-3, 5000 steps |
+| cos_X20_tau1_vs0p1 | `PT_cos_X20_tau1_vs0p1` | QUEUED | lr 1e-3, 5000 steps |
+| cos_X20_tau1_vs0p5 | `PT_cos_X20_tau1_vs0p5` | QUEUED | lr 1e-3, 5000 steps |
+| cos_X20_tau2_vs0p1 | `PT_cos_X20_tau2_vs0p1` | QUEUED | lr 1e-3, 5000 steps |
+| cos_X20_tau2_vs0p5 | `PT_cos_X20_tau2_vs0p5` | QUEUED | lr 1e-3, 5000 steps |
 
 ### Finetuning — finished / reused runs
 
@@ -274,11 +281,11 @@ Per user instruction (22-20 HKT), finetuning of these 18 constant-lr pretrained 
   `X x tau x v_scale` = `{100, 60, 20} x {0, 1, 2} x {0.1, 0.5}` = 18
   configurations; every config writes `tau` and `v_scale` explicitly (no
   defaults).
-- **Cosine-LR repeat (21-54 to 22-12 HKT request)**: same 18 configurations
-  with fixed cosine schedule `CosineAnnealingLR` stepped per optimizer step,
-  `T_max=5000`, `eta_min=1e-5`, no warmup, 5000 optimizer steps; starting lr
-  tuned at exactly `1e-3` and `1e-4` only (not 1e-2, not intermediate values);
-  exp names `PT_cos_X...` (18 more pretraining runs, 36 total).
+- **Cosine-LR repeat (21-54 to 22-24 HKT)**: same 18 configurations with fixed
+  cosine schedule `CosineAnnealingLR` stepped per optimizer step, `T_max=5000`,
+  `eta_min=1e-5`, no warmup, 5000 optimizer steps; starting lr selected
+  **1e-3** from 1e-3/1e-4 pilots; exp names `PT_cos_X...` (18 more pretraining
+  runs, 36 total).
 - **Finetuning**: first Y% of training clips in time order, Y in
   {100, 80, 60, 40, 20}; R2 recipe fixed (batch 128, lr 3e-3, 100 epochs);
   seeds 100/101/102; one Y finished before moving to the next Y.
@@ -314,7 +321,7 @@ Per user instruction (22-20 HKT), finetuning of these 18 constant-lr pretrained 
 |---|---|
 | backbone | `EfficientTrajCastModel` R2 config: hidden 64, 5 MP layers, cutoff 5.0 A, lmax 2, edge/vel MLP 3x64 SiLU, `conserve_ang_mom: true`, `o3_backend: e3nn`, `units: real`, `net_lin_mom/net_ang_mom = 0` |
 | geometry head | `GeometryPretrainingModel`: `head_channels 64`, `head_hidden_channels 64`, `activation silu`, `pseudo_timestep 1.0`, signals `edge_vector`, `edge_length`, `three_body_angle` weight 1 |
-| pretraining budget | constant-lr set: fixed 4000 optimizer steps; cosine-lr repeat: 5000 steps; eval every 400, seed 100, best val-MSE backbone saved, per-signal train/val MSE logged |
+| pretraining optimizer | constant-lr set: Adam amsgrad lr=1e-2, 4000 steps, no scheduler; cosine-lr repeat: Adam amsgrad initial lr=1e-3, CosineAnnealingLR per step `T_max=5000`, `eta_min=1e-5`, 5000 steps; batch 512, workers 8, pin_memory, max_grad_norm 1.0, eval every 400, seed 100, best val-MSE backbone saved, per-signal train/val MSE logged |
 | transfer | `logs/trajcast_pretrain/PT_<arm>/best_backbone.pt` loaded by finetuning `Trainer` via `training.pretrained_ckpt`, skipping `rms_targets`, `mean_targets`, `avg_num_neighbors` and `_conservation.*` buffers |
 
 ### Finetuning
@@ -327,52 +334,12 @@ Per user instruction (22-20 HKT), finetuning of these 18 constant-lr pretrained 
 | exp names | `logs/trajcast_md17/ft_{arm}_Y{Y}_s{seed}/`; baseline Y=100 seeds reuse `R2_bs128_lr3e-3_s{100,101,102}` |
 | wandb | entity `mr_spongebob`; pretraining project `trajcast_pretrain`, finetuning project `trajcast_md17` (run name = exp name) |
 
-### Pretraining grid (18 configurations)
+### Grids
 
-Status column: best validation total MSE at the best-checkpoint step (val batch
-512, eval every 400 steps, 4000 steps).
-
-| arm | X | frames | tau | v_scale | exp name | status / best val MSE |
-|---|---|---|---|---|---|---|
-| X100_tau0_vs0.1 | 100 | 8026 | 0 | 0.1 | `PT_X100_tau0_vs0.1` | DONE 21:01, 0.4922 @4000 |
-| X100_tau0_vs0.5 | 100 | 8026 | 0 | 0.5 | `PT_X100_tau0_vs0.5` | DONE 21:01, 0.4510 @4000 |
-| X100_tau1_vs0.1 | 100 | 8026 | 1 | 0.1 | `PT_X100_tau1_vs0.1` | DONE 21:01, 0.4997 @4000 |
-| X100_tau1_vs0.5 | 100 | 8026 | 1 | 0.5 | `PT_X100_tau1_vs0.5` | DONE 21:01, 0.4448 @4000 |
-| X100_tau2_vs0.1 | 100 | 8026 | 2 | 0.1 | `PT_X100_tau2_vs0.1` | DONE 21:24, 0.4900 @3600 |
-| X100_tau2_vs0.5 | 100 | 8026 | 2 | 0.5 | `PT_X100_tau2_vs0.5` | DONE 21:24, 0.4642 @4000 |
-| X60_tau0_vs0.1 | 60 | 4816 | 0 | 0.1 | `PT_X60_tau0_vs0.1` | DONE 21:23, 0.5182 @4000 |
-| X60_tau0_vs0.5 | 60 | 4816 | 0 | 0.5 | `PT_X60_tau0_vs0.5` | DONE 21:23, 0.5366 @3600 |
-| X60_tau1_vs0.1 | 60 | 4816 | 1 | 0.1 | `PT_X60_tau1_vs0.1` | DONE 21:45, 0.4706 @4000 |
-| X60_tau1_vs0.5 | 60 | 4816 | 1 | 0.5 | `PT_X60_tau1_vs0.5` | DONE 21:45, 0.4950 @4000 |
-| X60_tau2_vs0.1 | 60 | 4816 | 2 | 0.1 | `PT_X60_tau2_vs0.1` | DONE 21:45, 0.6348 @3200 |
-| X60_tau2_vs0.5 | 60 | 4816 | 2 | 0.5 | `PT_X60_tau2_vs0.5` | DONE 21:45, 0.5010 @3200 |
-| X20_tau0_vs0.1 | 20 | 1605 | 0 | 0.1 | `PT_X20_tau0_vs0.1` | DONE 22:04, 0.5051 @4000 |
-| X20_tau0_vs0.5 | 20 | 1605 | 0 | 0.5 | `PT_X20_tau0_vs0.5` | DONE 22:04, 0.4872 @4000 |
-| X20_tau1_vs0.1 | 20 | 1605 | 1 | 0.1 | `PT_X20_tau1_vs0.1` | DONE 22:04, 0.5987 @3600 |
-| X20_tau1_vs0.5 | 20 | 1605 | 1 | 0.5 | `PT_X20_tau1_vs0.5` | DONE 22:04, 0.4894 @3600 |
-| X20_tau2_vs0.1 | 20 | 1605 | 2 | 0.1 | `PT_X20_tau2_vs0.1` | DONE 22:23, 0.5601 @4000 |
-| X20_tau2_vs0.5 | 20 | 1605 | 2 | 0.5 | `PT_X20_tau2_vs0.5` | DONE 22:23, 0.4608 @4000 |
-
-### Cosine-LR repeat grid (18 configurations)
-
-Same X / frames / tau / v_scale as the table above; exp name
-`PT_cos_X{X}_tau{tau}_vs{tag}`; scheduler `CosineAnnealingLR` per optimizer step
-with `T_max=5000`, `eta_min=1e-5`, 5000 optimizer steps, starting lr tuned at
-exactly `1e-3` and `1e-4` (pilot comparison), eval every 400, seed 100. All 18
-arms are queued after the constant-lr sweep; finetuning checkpoints will be
-`logs/trajcast_pretrain/PT_cos_.../best_backbone.pt`.
-
-### Finetuning run matrix
-
-- Immediate sweep (non-cosine pretrained arms deferred per 22-20 HKT): for each
-  Y in {100, 80, 60, 40, 20}, 19 arms (18 cosine-lr pretrained + baseline) x 3
-  seeds = 57 runs. Baseline Y=100 seeds 100/101/102 map to existing
-  `logs/trajcast_md17/R2_bs128_lr3e-3_s{100,101,102}` (reused).
-- New runs: 282 (18 cosine arms x 15 runs + baseline x 12 runs at Y<100;
-  3 baseline Y=100 seeds reused). Deferred: 18 constant-lr arms x 15 = 270 runs.
-- Naming: `ft_{arm}_Y{Y}_s{seed}` where `arm` is `base` or
-  `cos_X{X}_tau{T}_vs{0p1|0p5}`. Pretrained arms pass `--pretrained-ckpt
-  logs/trajcast_pretrain/PT_<arm>/best_backbone.pt`.
+Full lists and statuses of all 18 constant-lr pretraining runs, 18 cosine-lr
+pretraining runs, 282 planned cosine+baseline finetuning runs (plus 3 reused
+baseline runs), and 270 deferred constant-lr finetuning runs are in the
+**Experiment registry** at the top of this report.
 
 ### Phase A (GPU-utilization tuning)
 

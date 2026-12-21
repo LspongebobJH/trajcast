@@ -98,6 +98,12 @@
   curves and select starting lr themselves. Added `plot_cosine_pilots.py`
   (val total/per-signal curves + table). Cosine sweep will NOT launch until
   user confirms lr.
+- **2026-12-21 22-29 HKT**: User selected lr=1e-3 with cosine after checking
+  pilot curves. Launched the 18 `PT_cos_*` pretraining runs at 22:28 HKT (5000
+  steps, T_max=5000, eta_min=1e-5, batch 512, workers 8, pin_memory, eval every
+  400); first four X=100 jobs started on GPUs 0-3. Simplified `exp_report.md`
+  from the old duplicate `Pretraining grid` sections onward into a single
+  registry pointer; updated current status and registry for the cosine run.
 - **2026-12-21 22-23 HKT**: Constant-lr pretraining sweep COMPLETE: all 18/18
   runs DONE (0 failed), 18 best backbones present and all finite. X20 tau2 final
   best val: vs0.1 0.5601 @4000, vs0.5 0.4608 @4000. Cosine pilots DONE and
