@@ -103,6 +103,13 @@
   best val MSE range 0.9974 (`X100_tau2_vs0.5`) to 1.7422 (`X20_tau2_vs0.5`).
   Updated exp_report registry (all cosine rows DONE with values) and marked the
   cosine checklist item complete.
+- **2026-12-22 03-09 HKT**: Y=100 finetuning barrier passed: 54 new runs + 3
+  reused baseline all DONE (0 failed, 54 new eval.json); Y=80 sweep started with
+  57 new runs.
+- **2026-12-22 03-12 HKT**: Y=100 results summary added to exp_report Results:
+  baseline ADE 0.05985±0.00173 / FDE 0.09038±0.00213; best arm
+  cos_X100_tau2_vs0p5 ADE 0.05381±0.00062 / FDE 0.08267±0.00123; 7 arms beat
+  baseline ADE. Y=80 running.
 - **2026-12-22 00-41 HKT**: Launched 19-arm finetuning sweep (18 cosine arms +
   baseline) in Y order (Y=100 first: 54 new jobs + 3 reused baseline seeds; 282
   new runs total). First four Y=100 jobs running on GPUs 0-3 with wandb online
