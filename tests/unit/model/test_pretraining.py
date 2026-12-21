@@ -21,6 +21,7 @@ from trajcast.data.atomic_graph import AtomicGraph
 from trajcast.data.pseudo_trajectory import build_three_body_triples
 from trajcast.model.models import EfficientTrajCastModel
 from trajcast.model.pretraining import (
+    GeometryPretrainingLoss,
     GeometryPretrainingModel,
     GatedScalarMLP,
     scalar_component_indices,
@@ -495,6 +496,122 @@ class TestGeometryPretrainingModel(unittest.TestCase):
             )
         with self.assertRaises(KeyError):
             make_pretraining_model(activation="not-an-activation")
+
+
+def make_loss_data(
+    edge_vectors=None,
+    pred_edge_vectors=None,
+    edge_lengths=None,
+    pred_edge_lengths=None,
+    angles=None,
+    pred_angles=None,
+):
+    data = {}
+    if edge_vectors is not None:
+        data[PSEUDO_EDGE_VECTORS_KEY] = edge_vectors
+    if pred_edge_vectors is not None:
+        data[PRED_PSEUDO_EDGE_VECTORS_KEY] = pred_edge_vectors
+    if edge_lengths is not None:
+        data[PSEUDO_EDGE_LENGTHS_KEY] = edge_lengths
+    if pred_edge_lengths is not None:
+        data[PRED_PSEUDO_EDGE_LENGTHS_KEY] = pred_edge_lengths
+    if angles is not None:
+        data[PSEUDO_THREE_BODY_ANGLES_KEY] = angles
+    if pred_angles is not None:
+        data[PRED_PSEUDO_THREE_BODY_ANGLES_KEY] = pred_angles
+    return data
+
+
+class TestGeometryPretrainingLoss(unittest.TestCase):
+    def test_default_combines_all_signal_losses_equally(self):
+        data = make_loss_data(
+            edge_vectors=torch.zeros(2, 3, 2),
+            pred_edge_vectors=torch.ones(2, 3, 2),
+            edge_lengths=torch.full((2, 2), 2.0),
+            pred_edge_lengths=torch.full((2, 2), 1.0),
+            angles=torch.zeros(3, 2),
+            pred_angles=torch.full((3, 2), 0.5),
+        )
+        loss = GeometryPretrainingLoss()(data)
+        expected = 1.0 + 9.0 + 0.25
+        torch.testing.assert_close(loss, torch.tensor(expected))
+
+    def test_edge_length_loss_uses_squared_lengths(self):
+        data = make_loss_data(
+            edge_lengths=torch.full((2, 2), 2.0),
+            pred_edge_lengths=torch.full((2, 2), 1.0),
+        )
+        loss = GeometryPretrainingLoss(signals=["edge_length"])(data)
+        torch.testing.assert_close(loss, torch.tensor(9.0))
+        self.assertNotAlmostEqual(loss.item(), 1.0, places=5)
+
+    def test_signal_subset_weights_and_individual_losses(self):
+        data = make_loss_data(
+            edge_vectors=torch.zeros(2, 3, 2),
+            pred_edge_vectors=torch.ones(2, 3, 2),
+            edge_lengths=torch.full((2, 2), 2.0),
+            pred_edge_lengths=torch.full((2, 2), 1.0),
+            angles=torch.zeros(3, 2),
+            pred_angles=torch.full((3, 2), 0.5),
+        )
+        loss_fn = GeometryPretrainingLoss(
+            signals=["edge_vector", "three_body_angle"],
+            weights={"edge_vector": 2.0, "three_body_angle": 0.5},
+        )
+        torch.testing.assert_close(
+            loss_fn(data), torch.tensor(2.0 * 1.0 + 0.5 * 0.25)
+        )
+
+        individual = GeometryPretrainingLoss(
+            signals=["edge_vector", "three_body_angle"],
+            return_individual_losses=True,
+        )(data)
+        self.assertEqual(set(individual), {"edge_vector", "three_body_angle"})
+        torch.testing.assert_close(
+            individual["edge_vector"], torch.tensor(1.0)
+        )
+        torch.testing.assert_close(
+            individual["three_body_angle"], torch.tensor(0.25)
+        )
+
+    def test_empty_tensors_give_zero_loss(self):
+        data = make_loss_data(
+            edge_vectors=torch.empty(0, 3, 2),
+            pred_edge_vectors=torch.empty(0, 3, 2),
+            edge_lengths=torch.empty(0, 2),
+            pred_edge_lengths=torch.empty(0, 2),
+            angles=torch.empty(0, 2),
+            pred_angles=torch.empty(0, 2),
+        )
+        loss_fn = GeometryPretrainingLoss()
+        loss = loss_fn(data)
+        self.assertTrue(torch.isfinite(loss))
+        torch.testing.assert_close(loss, torch.tensor(0.0))
+        individual = GeometryPretrainingLoss(
+            return_individual_losses=True
+        )(data)
+        for value in individual.values():
+            torch.testing.assert_close(value, torch.tensor(0.0))
+
+    def test_zero_loss_when_predictions_match_targets(self):
+        torch.manual_seed(3)
+        model = make_pretraining_model(max_pseudo_timestep=1)
+        out = model(make_test_graph())
+        out[PRED_PSEUDO_EDGE_VECTORS_KEY] = out[PSEUDO_EDGE_VECTORS_KEY]
+        out[PRED_PSEUDO_EDGE_LENGTHS_KEY] = out[PSEUDO_EDGE_LENGTHS_KEY]
+        out[PRED_PSEUDO_THREE_BODY_ANGLES_KEY] = out[
+            PSEUDO_THREE_BODY_ANGLES_KEY
+        ]
+        loss = GeometryPretrainingLoss()(out)
+        torch.testing.assert_close(loss, torch.tensor(0.0))
+
+    def test_rejects_invalid_configuration(self):
+        with self.assertRaises(ValueError):
+            GeometryPretrainingLoss(weights={"unknown": 1.0})
+        with self.assertRaises(ValueError):
+            GeometryPretrainingLoss(weights={"edge_vector": -1.0})
+        with self.assertRaises(ValueError):
+            GeometryPretrainingLoss(signals=[])
 
 
 if __name__ == "__main__":

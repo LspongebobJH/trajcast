@@ -18,6 +18,9 @@ from trajcast.data._keys import (
     PRED_PSEUDO_EDGE_LENGTHS_KEY,
     PRED_PSEUDO_EDGE_VECTORS_KEY,
     PRED_PSEUDO_THREE_BODY_ANGLES_KEY,
+    PSEUDO_EDGE_LENGTHS_KEY,
+    PSEUDO_EDGE_VECTORS_KEY,
+    PSEUDO_THREE_BODY_ANGLES_KEY,
     PSEUDO_VELOCITIES_KEY,
     THREE_BODY_EDGE_INDEX_KEY,
     VELOCITIES_KEY,
@@ -280,3 +283,65 @@ class GeometryPretrainingModel(torch.nn.Module):
             data[PRED_PSEUDO_THREE_BODY_ANGLES_KEY] = pred_angles
 
         return data
+
+
+class GeometryPretrainingLoss(torch.nn.Module):
+    """Weighted MSE loss for pseudo-trajectory geometry predictions.
+
+    Edge vectors and three-body angles use ordinary MSE. Edge lengths use MSE on
+    the squared lengths ``(pred^2 - target^2)^2`` to avoid unstable square roots.
+    """
+
+    def __init__(
+        self,
+        signals: Optional[Sequence[str]] = None,
+        weights: Optional[Dict[str, float]] = None,
+        return_individual_losses: bool = False,
+    ) -> None:
+        super().__init__()
+        self.signals = normalize_signals(signals)
+        weights = {} if weights is None else weights
+        unknown_weights = set(weights) - set(DEFAULT_SIGNALS)
+        if unknown_weights:
+            raise ValueError(
+                f"Unknown signal weights: {sorted(unknown_weights)}."
+            )
+        self.weights = {}
+        for signal in self.signals:
+            weight = float(weights.get(signal, 1.0))
+            if weight < 0:
+                raise ValueError("Signal weights must be non-negative.")
+            self.weights[signal] = weight
+        self.return_individual_losses = return_individual_losses
+
+    @staticmethod
+    def _mse(prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        if prediction.numel() == 0:
+            return prediction.sum()
+        return torch.mean((prediction - target).pow(2))
+
+    def forward(self, data: AtomicGraph):
+        losses = {}
+        if EDGE_VECTOR_SIGNAL in self.signals:
+            losses[EDGE_VECTOR_SIGNAL] = self._mse(
+                data[PRED_PSEUDO_EDGE_VECTORS_KEY],
+                data[PSEUDO_EDGE_VECTORS_KEY],
+            )
+        if EDGE_LENGTH_SIGNAL in self.signals:
+            losses[EDGE_LENGTH_SIGNAL] = self._mse(
+                data[PRED_PSEUDO_EDGE_LENGTHS_KEY].pow(2),
+                data[PSEUDO_EDGE_LENGTHS_KEY].pow(2),
+            )
+        if THREE_BODY_ANGLE_SIGNAL in self.signals:
+            losses[THREE_BODY_ANGLE_SIGNAL] = self._mse(
+                data[PRED_PSEUDO_THREE_BODY_ANGLES_KEY],
+                data[PSEUDO_THREE_BODY_ANGLES_KEY],
+            )
+
+        if self.return_individual_losses:
+            return losses
+
+        weighted_losses = [
+            self.weights[signal] * loss for signal, loss in losses.items()
+        ]
+        return torch.stack(weighted_losses).sum()
