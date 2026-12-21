@@ -15,6 +15,75 @@ from trajcast.utils.misc import GLOBAL_DEVICE
 
 Checkpoint = Dict[str, Dict[str, torch.Tensor]]
 
+_PRETRAINED_SKIP_KEYS = ("rms_targets", "mean_targets", "avg_num_neighbors")
+
+
+def _is_pretrained_skip_key(key: str) -> bool:
+    return (
+        key in _PRETRAINED_SKIP_KEYS
+        or key.endswith(".avg_num_neighbors")
+        or key.startswith("_conservation.")
+    )
+
+
+def load_pretrained_backbone(
+    model: torch.nn.Module,
+    checkpoint_path: str,
+    device: Optional[torch.device] = None,
+) -> Dict[str, int]:
+    """Load a pretrained TrajCast backbone state dict into ``model``.
+
+    Accepts either a stripped backbone state dict (e.g.
+    ``GeometryPretrainingModel.backbone_state_dict()``) or a full pretraining model
+    state dict with ``backbone.``-prefixed keys (head keys are ignored). Buffers
+    that finetuning recomputes from its own data (``rms_targets``, ``mean_targets``,
+    ``avg_num_neighbors``) are kept from ``model`` instead of being overwritten.
+    """
+    if not os.path.exists(checkpoint_path):
+        raise FileNotFoundError(
+            f"Cannot find pretrained checkpoint under {checkpoint_path}"
+        )
+    state = torch.load(
+        checkpoint_path, map_location=device or "cpu", weights_only=False
+    )
+    if isinstance(state, dict) and isinstance(state.get("model"), dict):
+        state = state["model"]
+    if not isinstance(state, dict):
+        raise ValueError("Pretrained checkpoint must contain a state dict.")
+    if any(key.startswith("backbone.") for key in state):
+        state = {
+            key[len("backbone.") :]: value
+            for key, value in state.items()
+            if key.startswith("backbone.")
+        }
+
+    target_state = model.state_dict()
+    unexpected = [key for key in state if key not in target_state]
+    if unexpected:
+        raise ValueError(
+            f"Unexpected keys in pretrained checkpoint: {sorted(unexpected)}"
+        )
+    filtered = {
+        key: value
+        for key, value in state.items()
+        if not _is_pretrained_skip_key(key)
+    }
+    missing = [
+        key
+        for key in target_state
+        if not _is_pretrained_skip_key(key) and key not in filtered
+    ]
+    if missing:
+        raise ValueError(
+            f"Missing keys in pretrained checkpoint: {sorted(missing)}"
+        )
+
+    new_state = dict(target_state)
+    new_state.update(filtered)
+    model.load_state_dict(new_state, strict=True)
+    skipped = sum(1 for key in target_state if _is_pretrained_skip_key(key))
+    return {"loaded": len(filtered), "skipped": skipped}
+
 
 @dataclass
 class CheckpointState:

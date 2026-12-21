@@ -16,7 +16,11 @@ from trajcast.data._keys import (
     UPDATE_VELOCITIES_KEY,
 )
 from trajcast.data.dataset import AtomicGraphDataset
-from trajcast.model.checkpoint import CheckpointHandler, CheckpointState
+from trajcast.model.checkpoint import (
+    CheckpointHandler,
+    CheckpointState,
+    load_pretrained_backbone,
+)
 from trajcast.model.losses import MultiobjectiveLoss
 from trajcast.model.models import EfficientTrajCastModel, FlexibleModel, TrajCastModel
 from trajcast.model.utils import (
@@ -60,6 +64,7 @@ class Trainer:
         "tensorboard_settings",
         "model_type",
         "wandb_settings",
+        "pretrained_ckpt",
     ]
 
     def __init__(self, config: Dict):
@@ -186,6 +191,18 @@ class Trainer:
 
         else:
             raise KeyError(f"The chosen model type: {model_type} is not allowed.")
+
+        self.pretrained_ckpt = train_config.get("pretrained_ckpt")
+        if self.pretrained_ckpt:
+            summary = load_pretrained_backbone(
+                self.model, self.pretrained_ckpt, device=self.device
+            )
+            print(
+                f"Loaded pretrained backbone from {self.pretrained_ckpt} "
+                f"({summary['loaded']} tensors; skipped {summary['skipped']} "
+                f"recomputed buffers).",
+                flush=True,
+            )
 
         # Define Loss Function
         criterion = train_config.get("criterion")

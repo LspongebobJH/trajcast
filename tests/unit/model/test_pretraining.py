@@ -11,6 +11,7 @@ from e3nn.o3 import Irreps
 from torch_geometric.data import Batch
 
 from trajcast.data._keys import (
+    DISPLACEMENTS_KEY,
     EDGE_MESSAGES_KEY,
     NODE_FEATURES_KEY,
     PRED_PSEUDO_EDGE_LENGTHS_KEY,
@@ -21,10 +22,12 @@ from trajcast.data._keys import (
     PSEUDO_THREE_BODY_ANGLES_KEY,
     PSEUDO_VELOCITIES_KEY,
     THREE_BODY_EDGE_INDEX_KEY,
+    UPDATE_VELOCITIES_KEY,
     VELOCITIES_KEY,
 )
 from trajcast.data.atomic_graph import AtomicGraph
 from trajcast.data.pseudo_trajectory import build_three_body_triples
+from trajcast.model.checkpoint import load_pretrained_backbone
 from trajcast.model.models import EfficientTrajCastModel
 from trajcast.model.pretraining import (
     GeometryPretrainingLoss,
@@ -33,6 +36,7 @@ from trajcast.model.pretraining import (
     GatedScalarMLP,
     scalar_component_indices,
 )
+from trajcast.model.training import Trainer
 from trajcast.utils.misc import (
     convert_ase_atoms_to_dictionary,
     format_values_in_dictionary,
@@ -914,6 +918,170 @@ class TestGeometryPretrainingTrainer(unittest.TestCase):
         )
         with self.assertRaises(TypeError):
             invalid_scheduler_trainer.train()
+
+
+class TestPretrainedBackboneTransfer(unittest.TestCase):
+    def _pretraining_model(self, avg_num_neighbors=7.0):
+        config = make_backbone_config(
+            num_hidden_channels=8,
+            num_mp_layers=1,
+            num_chem_elements=2,
+        )
+        config["avg_num_neighbors"] = avg_num_neighbors
+        config["pretraining"] = {
+            "max_pseudo_timestep": 1,
+            "v_scale": 0.1,
+        }
+        return GeometryPretrainingModel(config=config)
+
+    def _finetuning_model(self, avg_num_neighbors=12.0):
+        config = make_backbone_config(
+            num_hidden_channels=8,
+            num_mp_layers=1,
+            num_chem_elements=2,
+        )
+        config["avg_num_neighbors"] = avg_num_neighbors
+        return EfficientTrajCastModel(
+            config=config,
+            rms_targets=[0.5, 0.01],
+            mean_targets=[0.1, 0.2],
+        )
+
+    def test_loads_stripped_backbone_and_skips_recomputed_buffers(self):
+        pretraining = self._pretraining_model()
+        finetuning = self._finetuning_model()
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            path = os.path.join(tmp_dir, "backbone.pt")
+            torch.save(pretraining.backbone_state_dict(), path)
+            summary = load_pretrained_backbone(finetuning, path)
+        self.assertGreater(summary["loaded"], 0)
+        self.assertEqual(summary["skipped"], 8)
+        torch.testing.assert_close(
+            finetuning.rms_targets, torch.tensor([0.5, 0.01])
+        )
+        torch.testing.assert_close(
+            finetuning.mean_targets, torch.tensor([0.1, 0.2])
+        )
+        self.assertAlmostEqual(float(finetuning.avg_num_neighbors), 12.0)
+        self.assertAlmostEqual(
+            float(finetuning._int_out.mp_layer_0.avg_num_neighbors), 12.0
+        )
+        finetuning_params = dict(finetuning.named_parameters())
+        for name, parameter in pretraining.backbone.named_parameters():
+            torch.testing.assert_close(parameter, finetuning_params[name])
+
+    def test_loads_full_pretraining_state_dict_ignoring_heads(self):
+        pretraining = self._pretraining_model()
+        finetuning = self._finetuning_model()
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            path = os.path.join(tmp_dir, "model.pt")
+            torch.save(pretraining.state_dict(), path)
+            load_pretrained_backbone(finetuning, path)
+        finetuning_params = dict(finetuning.named_parameters())
+        for name, parameter in pretraining.backbone.named_parameters():
+            torch.testing.assert_close(parameter, finetuning_params[name])
+
+    def test_rejects_missing_file_and_bad_state_dicts(self):
+        pretraining = self._pretraining_model()
+        finetuning = self._finetuning_model()
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            with self.assertRaises(FileNotFoundError):
+                load_pretrained_backbone(
+                    finetuning, os.path.join(tmp_dir, "missing.pt")
+                )
+            state = pretraining.backbone_state_dict()
+            unexpected = dict(state)
+            unexpected["unexpected.weight"] = torch.zeros(1)
+            path = os.path.join(tmp_dir, "unexpected.pt")
+            torch.save(unexpected, path)
+            with self.assertRaises(ValueError):
+                load_pretrained_backbone(finetuning, path)
+
+            missing = dict(state)
+            missing.pop("edge_cutoff")
+            path = os.path.join(tmp_dir, "missing_key.pt")
+            torch.save(missing, path)
+            with self.assertRaises(ValueError):
+                load_pretrained_backbone(finetuning, path)
+
+    def test_trainer_pretrained_ckpt_initializes_efficient_model(self):
+        pretraining = self._pretraining_model()
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            extxyz_path = os.path.join(tmp_dir, "frames.extxyz")
+            atoms_list = []
+            for t in range(2):
+                atoms = ase.Atoms(
+                    numbers=[1, 6],
+                    positions=[[0.0, 0.0, 0.0], [1.1 + 0.1 * t, 0.0, 0.0]],
+                    pbc=False,
+                )
+                atoms.arrays[VELOCITIES_KEY] = torch.zeros(2, 3).numpy()
+                atoms.arrays[DISPLACEMENTS_KEY] = torch.full(
+                    (2, 3), 0.1
+                ).numpy()
+                atoms.arrays[UPDATE_VELOCITIES_KEY] = torch.full(
+                    (2, 3), 0.05
+                ).numpy()
+                atoms.info["timestep"] = 5.0
+                atoms_list.append(atoms)
+            ase.io.write(extxyz_path, atoms_list, format="extxyz")
+
+            ckpt_path = os.path.join(tmp_dir, "best_backbone.pt")
+            torch.save(pretraining.backbone_state_dict(), ckpt_path)
+
+            model_config = make_backbone_config(
+                num_hidden_channels=8,
+                num_mp_layers=1,
+                num_chem_elements=2,
+            )
+            model_config.pop("avg_num_neighbors", None)
+            model_config["precision"] = 32
+            config = {
+                "model": model_config,
+                "data": {
+                    "root": tmp_dir,
+                    "name": "pretrained_transfer_test",
+                    "cutoff_radius": 4.0,
+                    "files": ["frames.extxyz"],
+                    "atom_type_mapper": {1: 0, 6: 1},
+                    "rename": True,
+                },
+                "training": {
+                    "seed": 7,
+                    "device": "cpu",
+                    "model_type": "EfficientTrajCastModel",
+                    "target_field": "target",
+                    "reference_fields": [
+                        DISPLACEMENTS_KEY,
+                        UPDATE_VELOCITIES_KEY,
+                    ],
+                    "batch_size": 2,
+                    "num_epochs": 1,
+                    "max_grad_norm": 0.5,
+                    "criterion": {
+                        "loss_type": {"main_loss": "mse"},
+                        "learnable_weights": False,
+                        "weights": [1, 1],
+                    },
+                    "optimizer": "adam",
+                    "optimizer_settings": {"lr": 0.001, "amsgrad": True},
+                    "pretrained_ckpt": ckpt_path,
+                },
+            }
+            trainer = Trainer(config)
+            # Normalization and neighbour buffers are recomputed, not loaded.
+            self.assertAlmostEqual(
+                float(trainer.model.rms_targets[0]), 0.1, places=5
+            )
+            self.assertAlmostEqual(
+                float(trainer.model.rms_targets[1]), 0.05, places=5
+            )
+            self.assertNotAlmostEqual(
+                float(trainer.model.avg_num_neighbors), 7.0
+            )
+            trainer_params = dict(trainer.model.named_parameters())
+            for name, parameter in pretraining.backbone.named_parameters():
+                torch.testing.assert_close(parameter, trainer_params[name])
 
 
 if __name__ == "__main__":
