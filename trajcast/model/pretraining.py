@@ -1,0 +1,282 @@
+"""Geometry-dynamics-coupling aware self-supervised pretraining for TrajCast.
+
+The pretraining model runs the TrajCast backbone with a sampled pseudo velocity and
+predicts pseudo-trajectory edge vectors, edge lengths, and undirected three-body
+angles from the final node embedding ``h_i^t`` and final edge message ``m_ij^K``.
+"""
+
+import copy
+from typing import Dict, List, Optional, Sequence
+
+import torch
+import torch.nn as nn
+from e3nn.o3 import Irreps
+
+from trajcast.data._keys import (
+    EDGE_MESSAGES_KEY,
+    NODE_FEATURES_KEY,
+    PRED_PSEUDO_EDGE_LENGTHS_KEY,
+    PRED_PSEUDO_EDGE_VECTORS_KEY,
+    PRED_PSEUDO_THREE_BODY_ANGLES_KEY,
+    PSEUDO_VELOCITIES_KEY,
+    THREE_BODY_EDGE_INDEX_KEY,
+    VELOCITIES_KEY,
+)
+from trajcast.data.atomic_graph import AtomicGraph
+from trajcast.data.pseudo_trajectory import (
+    compute_pseudo_geometry_targets_from_graph,
+    sample_pseudo_velocities,
+)
+from trajcast.model.models import EfficientTrajCastModel
+from trajcast.utils.misc import ACTIVATION_FUNCTIONS
+
+EDGE_VECTOR_SIGNAL = "edge_vector"
+EDGE_LENGTH_SIGNAL = "edge_length"
+THREE_BODY_ANGLE_SIGNAL = "three_body_angle"
+DEFAULT_SIGNALS: Sequence[str] = (
+    EDGE_VECTOR_SIGNAL,
+    EDGE_LENGTH_SIGNAL,
+    THREE_BODY_ANGLE_SIGNAL,
+)
+
+
+def normalize_signals(signals: Optional[Sequence[str]]) -> List[str]:
+    """Validate and normalize the enabled pretraining signal names."""
+    if signals is None:
+        return list(DEFAULT_SIGNALS)
+    if isinstance(signals, str):
+        signals = [signals]
+    normalized = list(dict.fromkeys(signals))
+    if not normalized:
+        raise ValueError("At least one pretraining signal must be enabled.")
+    unknown = set(normalized) - set(DEFAULT_SIGNALS)
+    if unknown:
+        raise ValueError(
+            f"Unknown pretraining signals: {sorted(unknown)}. "
+            f"Allowed: {list(DEFAULT_SIGNALS)}."
+        )
+    return normalized
+
+
+def scalar_component_indices(irreps: Irreps) -> torch.Tensor:
+    """Flat indices of all l=0 components (both 0e and 0o) of an Irreps tensor."""
+    indices: List[int] = []
+    offset = 0
+    for multiplicity, irrep in Irreps(irreps):
+        block_size = multiplicity * irrep.dim
+        if irrep.l == 0:
+            indices.extend(range(offset, offset + block_size))
+        offset += block_size
+    return torch.tensor(indices, dtype=torch.long)
+
+
+class GatedScalarMLP(torch.nn.Module):
+    """Two-linear-layer scalar MLP with a gated activation in the middle."""
+
+    def __init__(
+        self,
+        in_features: int,
+        out_features: int,
+        hidden_features: Optional[int] = None,
+        activation: str = "silu",
+        bias: bool = True,
+    ) -> None:
+        super().__init__()
+        if in_features <= 0 or out_features <= 0:
+            raise ValueError("in_features and out_features must be positive.")
+        if hidden_features is None:
+            hidden_features = out_features
+        if hidden_features <= 0:
+            raise ValueError("hidden_features must be positive.")
+        if activation not in ACTIVATION_FUNCTIONS:
+            raise KeyError(f"Unknown activation '{activation}'.")
+
+        self.in_features = in_features
+        self.out_features = out_features
+        self.hidden_features = hidden_features
+        self.linear_in = torch.nn.Linear(
+            in_features, 2 * hidden_features, bias=bias
+        )
+        self.linear_out = torch.nn.Linear(
+            hidden_features, out_features, bias=bias
+        )
+        self.activation = copy.deepcopy(ACTIVATION_FUNCTIONS[activation])
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        value, gate = self.linear_in(x).chunk(2, dim=-1)
+        return self.linear_out(value * self.activation(gate))
+
+
+class GeometryPretrainingModel(torch.nn.Module):
+    """TrajCast backbone plus scalar geometry-prediction heads.
+
+    ``config`` contains the ``EfficientTrajCastModel`` keys and an optional
+    ``pretraining`` dict with: ``max_pseudo_timestep`` (tau, default 4), ``v_scale``
+    (default 0.1), ``pseudo_timestep`` (default 1.0), ``signals`` (subset of
+    ``edge_vector``, ``edge_length``, ``three_body_angle``), ``head_channels``,
+    ``head_hidden_channels``, and ``activation`` (default ``silu``).
+    """
+
+    def __init__(
+        self,
+        config: Dict,
+        backbone_config: Optional[Dict] = None,
+    ) -> None:
+        super().__init__()
+        self.config = config
+        pretraining_config = dict(config.get("pretraining", {}))
+
+        if backbone_config is None:
+            if "backbone" in config:
+                backbone_config = dict(config["backbone"])
+            else:
+                backbone_config = {
+                    key: value
+                    for key, value in config.items()
+                    if key != "pretraining"
+                }
+        else:
+            backbone_config = dict(backbone_config)
+        backbone_config["store_edge_messages"] = True
+
+        self.backbone = EfficientTrajCastModel(
+            config=backbone_config,
+            rms_targets=1.0,
+            mean_targets=0.0,
+        )
+
+        self.tau = int(pretraining_config.get("max_pseudo_timestep", 4))
+        if self.tau < 0:
+            raise ValueError("max_pseudo_timestep must be non-negative.")
+        self.num_pseudo_steps = self.tau + 1
+        self.v_scale = float(pretraining_config.get("v_scale", 0.1))
+        if self.v_scale < 0:
+            raise ValueError("v_scale must be non-negative.")
+        self.pseudo_timestep = float(
+            pretraining_config.get("pseudo_timestep", 1.0)
+        )
+        if self.pseudo_timestep <= 0:
+            raise ValueError("pseudo_timestep must be positive.")
+
+        self.signals = normalize_signals(pretraining_config.get("signals"))
+        self.use_edge_vector = EDGE_VECTOR_SIGNAL in self.signals
+        self.use_edge_length = EDGE_LENGTH_SIGNAL in self.signals
+        self.use_three_body_angle = THREE_BODY_ANGLE_SIGNAL in self.signals
+
+        default_head_channels = int(
+            backbone_config.get("num_hidden_channels", 64)
+        )
+        self.head_channels = int(
+            pretraining_config.get("head_channels", default_head_channels)
+        )
+        self.head_hidden_channels = int(
+            pretraining_config.get(
+                "head_hidden_channels", self.head_channels
+            )
+        )
+        if self.head_channels <= 0 or self.head_hidden_channels <= 0:
+            raise ValueError("head channel sizes must be positive.")
+        self.activation = pretraining_config.get("activation", "silu")
+        if self.activation not in ACTIVATION_FUNCTIONS:
+            raise KeyError(f"Unknown activation '{self.activation}'.")
+
+        node_scalar_indices = scalar_component_indices(
+            self.backbone.final_node_features_irreps
+        )
+        edge_scalar_indices = scalar_component_indices(
+            self.backbone.final_edge_message_irreps
+        )
+        if node_scalar_indices.numel() == 0 or edge_scalar_indices.numel() == 0:
+            raise ValueError("Backbone embeddings have no l=0 scalar components.")
+        self.register_buffer("node_scalar_indices", node_scalar_indices)
+        self.register_buffer("edge_scalar_indices", edge_scalar_indices)
+
+        self.node_mlp = GatedScalarMLP(
+            in_features=node_scalar_indices.numel(),
+            out_features=self.head_channels,
+            hidden_features=self.head_hidden_channels,
+            activation=self.activation,
+        )
+        self.edge_mlp = GatedScalarMLP(
+            in_features=edge_scalar_indices.numel(),
+            out_features=self.head_channels,
+            hidden_features=self.head_hidden_channels,
+            activation=self.activation,
+        )
+
+        if self.use_edge_vector or self.use_edge_length:
+            self.edge_vector_head = torch.nn.Linear(
+                self.head_channels, 3 * self.num_pseudo_steps
+            )
+        else:
+            self.edge_vector_head = None
+
+        if self.use_three_body_angle:
+            self.three_body_angle_head = torch.nn.Linear(
+                self.head_channels, self.num_pseudo_steps
+            )
+        else:
+            self.three_body_angle_head = None
+
+    def backbone_state_dict(self) -> Dict[str, torch.Tensor]:
+        """Return backbone weights with the ``backbone.`` prefix removed."""
+        prefix = "backbone."
+        return {
+            key[len(prefix) :]: value
+            for key, value in self.state_dict().items()
+            if key.startswith(prefix)
+        }
+
+    def forward(self, data: AtomicGraph) -> AtomicGraph:
+        original_velocities = data[VELOCITIES_KEY]
+        pseudo_velocities = sample_pseudo_velocities(
+            original_velocities, self.v_scale
+        )
+        data[PSEUDO_VELOCITIES_KEY] = pseudo_velocities
+
+        targets = compute_pseudo_geometry_targets_from_graph(
+            data=data,
+            pseudo_velocities=pseudo_velocities,
+            tau=self.tau,
+            time_step=self.pseudo_timestep,
+            include_three_body=self.use_three_body_angle,
+        )
+        for key, value in targets.items():
+            data[key] = value
+
+        data[VELOCITIES_KEY] = pseudo_velocities
+        try:
+            data = self.backbone.forward_backbone(data)
+        finally:
+            data[VELOCITIES_KEY] = original_velocities
+
+        node_features = data[NODE_FEATURES_KEY]
+        edge_messages = data[EDGE_MESSAGES_KEY]
+        node_scalars = node_features[:, self.node_scalar_indices]
+        edge_scalars = edge_messages[:, self.edge_scalar_indices]
+
+        h_prime = self.node_mlp(node_scalars)
+        m_prime = self.edge_mlp(edge_scalars)
+        receiver = data.edge_index[0]
+        sender = data.edge_index[1]
+        h_ij_prime = m_prime + h_prime[receiver] + h_prime[sender]
+
+        if self.edge_vector_head is not None:
+            pred_edge_vectors = self.edge_vector_head(h_ij_prime).reshape(
+                h_ij_prime.shape[0], 3, self.num_pseudo_steps
+            )
+            data[PRED_PSEUDO_EDGE_VECTORS_KEY] = pred_edge_vectors
+            data[PRED_PSEUDO_EDGE_LENGTHS_KEY] = torch.linalg.norm(
+                pred_edge_vectors, dim=1
+            )
+
+        if self.three_body_angle_head is not None:
+            triple_edge_index = data[THREE_BODY_EDGE_INDEX_KEY]
+            edge_ij = h_ij_prime[triple_edge_index[0]]
+            edge_ik = h_ij_prime[triple_edge_index[1]]
+            pred_angles = self.three_body_angle_head(edge_ij + edge_ik).reshape(
+                triple_edge_index.shape[1], self.num_pseudo_steps
+            )
+            data[PRED_PSEUDO_THREE_BODY_ANGLES_KEY] = pred_angles
+
+        return data

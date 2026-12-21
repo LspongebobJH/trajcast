@@ -2,13 +2,29 @@ import unittest
 
 import torch
 from e3nn.o3 import Irreps
+from torch_geometric.data import Batch
 
 from trajcast.data._keys import (
     EDGE_MESSAGES_KEY,
     NODE_FEATURES_KEY,
+    PRED_PSEUDO_EDGE_LENGTHS_KEY,
+    PRED_PSEUDO_EDGE_VECTORS_KEY,
+    PRED_PSEUDO_THREE_BODY_ANGLES_KEY,
+    PSEUDO_EDGE_LENGTHS_KEY,
+    PSEUDO_EDGE_VECTORS_KEY,
+    PSEUDO_THREE_BODY_ANGLES_KEY,
+    PSEUDO_VELOCITIES_KEY,
+    THREE_BODY_EDGE_INDEX_KEY,
+    VELOCITIES_KEY,
 )
 from trajcast.data.atomic_graph import AtomicGraph
+from trajcast.data.pseudo_trajectory import build_three_body_triples
 from trajcast.model.models import EfficientTrajCastModel
+from trajcast.model.pretraining import (
+    GeometryPretrainingModel,
+    GatedScalarMLP,
+    scalar_component_indices,
+)
 
 
 def make_backbone_config(
@@ -108,11 +124,11 @@ class TestBackboneExtraction(unittest.TestCase):
         model = EfficientTrajCastModel(config=config)
         last_layer = model._int_out.mp_layer_1
         captured = {}
-        last_layer.dtp_edge.register_forward_hook(
-            lambda module, inputs, output: captured.setdefault(
-                "messages", output.detach().clone()
-            )
-        )
+
+        def capture_messages(module, inputs, output):
+            captured["messages"] = output.detach().clone()
+
+        last_layer.dtp_edge.register_forward_hook(capture_messages)
 
         graph = model(make_test_graph())
 
@@ -163,6 +179,322 @@ class TestBackboneExtraction(unittest.TestCase):
                 for _, ir in model.final_edge_message_irreps
             )
         )
+
+
+class TestGatedScalarMLP(unittest.TestCase):
+    def test_has_two_linear_layers_and_gated_nonlinearity(self):
+        mlp = GatedScalarMLP(
+            in_features=5,
+            out_features=3,
+            hidden_features=7,
+            activation="silu",
+        )
+        linear_layers = [
+            module
+            for module in mlp.modules()
+            if isinstance(module, torch.nn.Linear)
+        ]
+        self.assertEqual(len(linear_layers), 2)
+        self.assertEqual(mlp.linear_in.out_features, 14)
+        self.assertEqual(mlp.linear_out.in_features, 7)
+
+        x = torch.randn(4, 5, requires_grad=True)
+        y = mlp(x)
+        self.assertEqual(y.shape, (4, 3))
+        y.sum().backward()
+        self.assertIsNotNone(x.grad)
+
+    def test_rejects_invalid_configuration(self):
+        with self.assertRaises(KeyError):
+            GatedScalarMLP(4, 3, activation="not-an-activation")
+        with self.assertRaises(ValueError):
+            GatedScalarMLP(0, 3)
+
+
+def make_pretraining_model(
+    signals=None,
+    max_pseudo_timestep=2,
+    v_scale=0.1,
+    head_channels=8,
+    head_hidden_channels=8,
+    num_hidden_channels=8,
+    num_mp_layers=2,
+    activation="silu",
+    extra_pretraining_config=None,
+):
+    config = make_backbone_config(
+        num_hidden_channels=num_hidden_channels,
+        num_mp_layers=num_mp_layers,
+    )
+    pretraining_config = {
+        "max_pseudo_timestep": max_pseudo_timestep,
+        "v_scale": v_scale,
+        "pseudo_timestep": 1.0,
+        "head_channels": head_channels,
+        "head_hidden_channels": head_hidden_channels,
+        "activation": activation,
+    }
+    if signals is not None:
+        pretraining_config["signals"] = signals
+    if extra_pretraining_config:
+        pretraining_config.update(extra_pretraining_config)
+    config["pretraining"] = pretraining_config
+    return GeometryPretrainingModel(config=config)
+
+
+class TestGeometryPretrainingModel(unittest.TestCase):
+    def test_forward_shapes_and_derived_length(self):
+        torch.manual_seed(0)
+        model = make_pretraining_model(max_pseudo_timestep=2, head_channels=8)
+        graph = make_test_graph()
+        original_velocities = graph[VELOCITIES_KEY].clone()
+        tau_plus_one = 3
+        num_edges = graph.edge_index.shape[1]
+        expected_triples = build_three_body_triples(
+            graph.edge_index, graph.num_nodes
+        ).shape[1]
+
+        out = model(graph)
+
+        self.assertNotIn("target", out.to_dict())
+        self.assertTrue(
+            torch.allclose(out[VELOCITIES_KEY], original_velocities)
+        )
+        self.assertEqual(out[PSEUDO_VELOCITIES_KEY].shape, (4, 3))
+        self.assertEqual(
+            out[PSEUDO_EDGE_VECTORS_KEY].shape,
+            (num_edges, 3, tau_plus_one),
+        )
+        self.assertEqual(
+            out[PSEUDO_EDGE_LENGTHS_KEY].shape,
+            (num_edges, tau_plus_one),
+        )
+        self.assertEqual(
+            out[PRED_PSEUDO_EDGE_VECTORS_KEY].shape,
+            (num_edges, 3, tau_plus_one),
+        )
+        self.assertEqual(
+            out[PRED_PSEUDO_EDGE_LENGTHS_KEY].shape,
+            (num_edges, tau_plus_one),
+        )
+        self.assertEqual(
+            out[THREE_BODY_EDGE_INDEX_KEY].shape, (2, expected_triples)
+        )
+        self.assertEqual(
+            out[PSEUDO_THREE_BODY_ANGLES_KEY].shape,
+            (expected_triples, tau_plus_one),
+        )
+        self.assertEqual(
+            out[PRED_PSEUDO_THREE_BODY_ANGLES_KEY].shape,
+            (expected_triples, tau_plus_one),
+        )
+        self.assertEqual(
+            out[EDGE_MESSAGES_KEY].shape,
+            (num_edges, model.backbone.final_edge_message_irreps.dim),
+        )
+        predicted_lengths = torch.linalg.norm(
+            out[PRED_PSEUDO_EDGE_VECTORS_KEY], dim=1
+        )
+        torch.testing.assert_close(
+            out[PRED_PSEUDO_EDGE_LENGTHS_KEY], predicted_lengths
+        )
+        for key in (
+            PRED_PSEUDO_EDGE_VECTORS_KEY,
+            PRED_PSEUDO_EDGE_LENGTHS_KEY,
+            PRED_PSEUDO_THREE_BODY_ANGLES_KEY,
+        ):
+            self.assertTrue(torch.isfinite(out[key]).all())
+
+    def test_backbone_receives_sampled_pseudo_velocity(self):
+        torch.manual_seed(1)
+        model = make_pretraining_model(max_pseudo_timestep=1)
+        out = model(make_test_graph())
+
+        sampled = out[PSEUDO_VELOCITIES_KEY].detach().clone()
+        self.assertFalse(
+            torch.allclose(sampled, make_test_graph()[VELOCITIES_KEY])
+        )
+
+        reference_backbone = EfficientTrajCastModel(
+            config=model.backbone.config
+        )
+        reference_backbone.load_state_dict(model.backbone_state_dict())
+        reference_graph = make_test_graph()
+        reference_graph[VELOCITIES_KEY] = sampled
+        reference_graph = reference_backbone.forward_backbone(reference_graph)
+
+        torch.testing.assert_close(
+            out[NODE_FEATURES_KEY], reference_graph[NODE_FEATURES_KEY]
+        )
+        torch.testing.assert_close(
+            out[EDGE_MESSAGES_KEY], reference_graph[EDGE_MESSAGES_KEY]
+        )
+
+        original_graph = make_test_graph()
+        original_graph = reference_backbone.forward_backbone(original_graph)
+        self.assertFalse(
+            torch.allclose(
+                out[NODE_FEATURES_KEY], original_graph[NODE_FEATURES_KEY]
+            )
+        )
+
+    def test_scalar_inputs_select_all_l0_components(self):
+        num_channels = 8
+        model = make_pretraining_model(
+            num_hidden_channels=num_channels, max_pseudo_timestep=1
+        )
+        self.assertEqual(
+            model.node_scalar_indices.numel(), 2 * num_channels
+        )
+        self.assertEqual(
+            model.edge_scalar_indices.numel(), 6 * num_channels
+        )
+
+        captured = {}
+
+        def capture_node_scalars(module, inputs, output):
+            captured["node_scalars"] = inputs[0].detach().clone()
+
+        def capture_edge_scalars(module, inputs, output):
+            captured["edge_scalars"] = inputs[0].detach().clone()
+
+        model.node_mlp.register_forward_hook(capture_node_scalars)
+        model.edge_mlp.register_forward_hook(capture_edge_scalars)
+        out = model(make_test_graph())
+        torch.testing.assert_close(
+            captured["node_scalars"],
+            out[NODE_FEATURES_KEY][:, model.node_scalar_indices],
+        )
+        torch.testing.assert_close(
+            captured["edge_scalars"],
+            out[EDGE_MESSAGES_KEY][:, model.edge_scalar_indices],
+        )
+        scalar_indices = scalar_component_indices(
+            Irreps("8x0o+8x0e+8x1o+8x1e+8x2o+8x2e")
+        )
+        self.assertEqual(scalar_indices.numel(), 16)
+        self.assertEqual(
+            scalar_indices.tolist(), list(range(16))
+        )
+
+    def test_edge_embedding_and_angle_head_use_task_formulas(self):
+        model = make_pretraining_model(
+            max_pseudo_timestep=2, head_channels=8
+        )
+        captured = {}
+
+        def capture_h_prime(module, inputs, output):
+            captured["h_prime"] = output.detach().clone()
+
+        def capture_m_prime(module, inputs, output):
+            captured["m_prime"] = output.detach().clone()
+
+        def capture_edge_head_input(module, inputs):
+            captured["edge_head_input"] = inputs[0].detach().clone()
+
+        def capture_angle_head_input(module, inputs):
+            captured["angle_head_input"] = inputs[0].detach().clone()
+
+        model.node_mlp.register_forward_hook(capture_h_prime)
+        model.edge_mlp.register_forward_hook(capture_m_prime)
+        model.edge_vector_head.register_forward_pre_hook(
+            capture_edge_head_input
+        )
+        model.three_body_angle_head.register_forward_pre_hook(
+            capture_angle_head_input
+        )
+
+        out = model(make_test_graph())
+        receiver = out.edge_index[0]
+        sender = out.edge_index[1]
+        expected_h_ij = (
+            captured["m_prime"]
+            + captured["h_prime"][receiver]
+            + captured["h_prime"][sender]
+        )
+        torch.testing.assert_close(
+            captured["edge_head_input"], expected_h_ij
+        )
+        self.assertEqual(
+            model.three_body_angle_head.in_features, model.head_channels
+        )
+
+        triple_edge_index = out[THREE_BODY_EDGE_INDEX_KEY]
+        expected_angle_input = (
+            expected_h_ij[triple_edge_index[0]]
+            + expected_h_ij[triple_edge_index[1]]
+        )
+        torch.testing.assert_close(
+            captured["angle_head_input"], expected_angle_input
+        )
+
+    def test_signal_subsets_construct_only_required_heads(self):
+        vector_model = make_pretraining_model(signals=["edge_vector"])
+        self.assertIsNotNone(vector_model.edge_vector_head)
+        self.assertIsNone(vector_model.three_body_angle_head)
+        vector_out = vector_model(make_test_graph())
+        self.assertIn(PRED_PSEUDO_EDGE_VECTORS_KEY, vector_out.to_dict())
+        self.assertNotIn(
+            PRED_PSEUDO_THREE_BODY_ANGLES_KEY, vector_out.to_dict()
+        )
+        self.assertNotIn(THREE_BODY_EDGE_INDEX_KEY, vector_out.to_dict())
+
+        length_model = make_pretraining_model(signals=["edge_length"])
+        self.assertIsNotNone(length_model.edge_vector_head)
+        self.assertIsNone(length_model.three_body_angle_head)
+        length_out = length_model(make_test_graph())
+        self.assertIn(PRED_PSEUDO_EDGE_LENGTHS_KEY, length_out.to_dict())
+
+        angle_model = make_pretraining_model(signals=["three_body_angle"])
+        self.assertIsNone(angle_model.edge_vector_head)
+        self.assertIsNotNone(angle_model.three_body_angle_head)
+        angle_out = angle_model(make_test_graph())
+        self.assertIn(
+            PRED_PSEUDO_THREE_BODY_ANGLES_KEY, angle_out.to_dict()
+        )
+        self.assertNotIn(
+            PRED_PSEUDO_EDGE_VECTORS_KEY, angle_out.to_dict()
+        )
+
+    def test_batched_graph_forward(self):
+        model = make_pretraining_model(max_pseudo_timestep=1)
+        graph_1 = make_test_graph(num_nodes=4)
+        graph_2 = make_test_graph(num_nodes=3)
+        graph_2.pos = graph_2.pos + torch.tensor([5.0, 0.0, 0.0])
+        batch = Batch.from_data_list([graph_1, graph_2])
+
+        out = model(batch)
+        self.assertEqual(out[PSEUDO_VELOCITIES_KEY].shape[0], 7)
+        self.assertEqual(
+            out[PSEUDO_EDGE_VECTORS_KEY].shape[0],
+            graph_1.edge_index.shape[1] + graph_2.edge_index.shape[1],
+        )
+        self.assertEqual(
+            out[PRED_PSEUDO_THREE_BODY_ANGLES_KEY].shape[1], 2
+        )
+
+    def test_backbone_state_dict_can_initialize_backbone(self):
+        model = make_pretraining_model()
+        backbone = EfficientTrajCastModel(config=make_backbone_config())
+        state = model.backbone_state_dict()
+        self.assertTrue(all(not key.startswith("backbone.") for key in state))
+        backbone.load_state_dict(state, strict=True)
+
+    def test_rejects_invalid_configuration(self):
+        with self.assertRaises(ValueError):
+            make_pretraining_model(signals=["unknown_signal"])
+        with self.assertRaises(ValueError):
+            make_pretraining_model(signals=[])
+        with self.assertRaises(ValueError):
+            make_pretraining_model(max_pseudo_timestep=-1)
+        with self.assertRaises(ValueError):
+            make_pretraining_model(v_scale=-0.1)
+        with self.assertRaises(ValueError):
+            make_pretraining_model(
+                extra_pretraining_config={"pseudo_timestep": 0.0}
+            )
+        with self.assertRaises(KeyError):
+            make_pretraining_model(activation="not-an-activation")
 
 
 if __name__ == "__main__":
