@@ -6,6 +6,7 @@ angles from the final node embedding ``h_i^t`` and final edge message ``m_ij^K``
 """
 
 import copy
+import json
 import logging
 import os
 import time
@@ -382,9 +383,15 @@ class GeometryPretrainingTrainer:
         "log_dir",
         "wandb_settings",
         "model_save_path",
+        "val_batch_size",
+        "max_steps",
+        "eval_every_steps",
+        "log_every_steps",
+        "best_backbone_save_path",
+        "metrics_save_path",
     }
 
-    def __init__(self, config: Dict, dataset=None) -> None:
+    def __init__(self, config: Dict, dataset=None, val_dataset=None) -> None:
         self.config = config
         train_config = dict(config.get("training", {}))
         unknown_keys = set(train_config) - self._allowed_train_attrs
@@ -428,6 +435,19 @@ class GeometryPretrainingTrainer:
                 "Pretraining graphs must contain a 'velocities' field."
             )
 
+        if val_dataset is None and config.get("val_data"):
+            val_dataset = AtomicGraphDataset(**config["val_data"])
+        self.val_dataset = val_dataset
+        if self.val_dataset is not None:
+            if len(self.val_dataset) == 0:
+                raise ValueError("The pretraining validation dataset is empty.")
+            first_val_graph = self.val_dataset[0]
+            if VELOCITIES_KEY not in first_val_graph.to_dict():
+                raise KeyError(
+                    "Pretraining validation graphs must contain a 'velocities' "
+                    "field."
+                )
+
         if not model_config.get("avg_num_neighbors"):
             model_config["avg_num_neighbors"] = (
                 torch.tensor(
@@ -444,6 +464,10 @@ class GeometryPretrainingTrainer:
         self.loss_function = GeometryPretrainingLoss(
             signals=self.model.signals,
             weights=pretraining_config.get("signal_weights"),
+        )
+        self.signal_loss_function = GeometryPretrainingLoss(
+            signals=self.model.signals,
+            return_individual_losses=True,
         )
 
         optimizer_name = str(
@@ -466,6 +490,31 @@ class GeometryPretrainingTrainer:
         self.log_dir = train_config.get("log_dir")
         self.wandb_settings = train_config.get("wandb_settings")
         self.model_save_path = train_config.get("model_save_path")
+        self.val_batch_size = int(
+            train_config.get("val_batch_size", self.batch_size)
+        )
+        if self.val_batch_size <= 0:
+            raise ValueError("val_batch_size must be positive.")
+        max_steps = train_config.get("max_steps")
+        self.max_steps = None if max_steps is None else int(max_steps)
+        if self.max_steps is not None and self.max_steps <= 0:
+            raise ValueError("max_steps must be positive.")
+        self.eval_every_steps = int(
+            train_config.get("eval_every_steps", 0) or 0
+        )
+        if self.eval_every_steps < 0:
+            raise ValueError("eval_every_steps must be non-negative.")
+        self.log_every_steps = int(
+            train_config.get("log_every_steps", 0) or 0
+        )
+        if self.log_every_steps < 0:
+            raise ValueError("log_every_steps must be non-negative.")
+        self.best_backbone_save_path = train_config.get(
+            "best_backbone_save_path"
+        )
+        self.metrics_save_path = train_config.get("metrics_save_path")
+        self.best_val_loss = float("inf")
+        self.eval_history: List[Dict] = []
         self.wandb_run = None
         self.log_file_handler = None
         self.log_file_path = None
@@ -549,9 +598,10 @@ class GeometryPretrainingTrainer:
         data_loader: DataLoader,
         lr_scheduler=None,
         per_epoch: bool = True,
-    ) -> float:
+    ):
         self.model.train()
         running_loss = 0.0
+        signal_sums = {signal: 0.0 for signal in self.model.signals}
         num_batches = 0
         for data_batch in data_loader:
             data_batch = data_batch.to(self.device)
@@ -566,14 +616,343 @@ class GeometryPretrainingTrainer:
             self.optimizer.step()
             if lr_scheduler is not None and not per_epoch:
                 lr_scheduler.step(float(loss.detach()))
+            with torch.no_grad():
+                individual = self.signal_loss_function(data_batch)
+            for signal, value in individual.items():
+                signal_sums[signal] += float(value)
             running_loss += float(loss.detach())
             num_batches += 1
-        return running_loss / max(num_batches, 1)
+        denom = max(num_batches, 1)
+        return (
+            running_loss / denom,
+            {signal: value / denom for signal, value in signal_sums.items()},
+        )
+
+    def _validate(self, val_loader):
+        if val_loader is None:
+            return None, {}
+        self.model.eval()
+        total_loss = 0.0
+        total_weight = 0
+        signal_sums = {signal: 0.0 for signal in self.model.signals}
+        with torch.no_grad():
+            for data_batch in val_loader:
+                data_batch = data_batch.to(self.device)
+                data_batch = self.model(data_batch)
+                loss = self.loss_function(data_batch)
+                weight = int(data_batch.num_graphs)
+                total_loss += float(loss.detach()) * weight
+                total_weight += weight
+                individual = self.signal_loss_function(data_batch)
+                for signal, value in individual.items():
+                    signal_sums[signal] += float(value) * weight
+        self.model.train()
+        if total_weight == 0:
+            return None, {}
+        return (
+            total_loss / total_weight,
+            {
+                signal: value / total_weight
+                for signal, value in signal_sums.items()
+            },
+        )
+
+    def _save_best_backbone(self, val_loss, step: int) -> None:
+        if self.best_backbone_save_path is None or val_loss is None:
+            return
+        if val_loss >= self.best_val_loss:
+            return
+        self.best_val_loss = float(val_loss)
+        directory = os.path.dirname(self.best_backbone_save_path)
+        if directory:
+            os.makedirs(directory, exist_ok=True)
+        torch.save(
+            self.model.backbone_state_dict(), self.best_backbone_save_path
+        )
+        logging.info(
+            "Saved new best backbone (val_loss=%.6f, step=%d) to %s.",
+            val_loss,
+            step,
+            self.best_backbone_save_path,
+        )
+
+    def _current_lr(self, lr_scheduler) -> float:
+        if lr_scheduler is not None:
+            return float(lr_scheduler.return_lr(self.optimizer))
+        return float(self.optimizer.param_groups[0]["lr"])
+
+    def _train_epochs(
+        self,
+        data_loader: DataLoader,
+        val_loader: Optional[DataLoader],
+        lr_scheduler,
+        per_epoch: bool,
+    ) -> None:
+        for epoch in range(self.num_epochs):
+            epoch_start = time.time()
+            epoch_loss, train_signals = self._train_epoch(
+                data_loader, lr_scheduler=lr_scheduler, per_epoch=per_epoch
+            )
+            lr_rate = self._current_lr(lr_scheduler)
+            if lr_scheduler is not None and per_epoch:
+                lr_scheduler.step(epoch_loss)
+            epoch_time = time.time() - epoch_start
+            val_loss, val_signals = self._validate(val_loader)
+            if val_loss is not None:
+                self._save_best_backbone(val_loss, epoch)
+            self.history.append(epoch_loss)
+
+            record = {
+                "epoch": epoch,
+                "step": (epoch + 1) * len(data_loader),
+                "train_loss": float(epoch_loss),
+                "val_loss": None if val_loss is None else float(val_loss),
+                "lr": float(lr_rate),
+                "epoch_time_s": float(epoch_time),
+            }
+            for signal, value in train_signals.items():
+                record[f"train_{signal}"] = float(value)
+            for signal, value in val_signals.items():
+                record[f"val_{signal}"] = float(value)
+            self.eval_history.append(record)
+
+            if val_loss is None:
+                logging.info(
+                    "Epoch %d: train_loss=%.6f; lr=%.6g; time=%.2fs.",
+                    epoch,
+                    epoch_loss,
+                    lr_rate,
+                    epoch_time,
+                )
+            else:
+                logging.info(
+                    "Epoch %d: train_loss=%.6f; val_loss=%.6f; lr=%.6g; "
+                    "time=%.2fs.",
+                    epoch,
+                    epoch_loss,
+                    val_loss,
+                    lr_rate,
+                    epoch_time,
+                )
+            if train_signals or val_signals:
+                logging.info(
+                    "Epoch %d signals: %s.",
+                    epoch,
+                    ", ".join(
+                        f"{name}={value:.6f}"
+                        for name, value in sorted(
+                            {
+                                **{f"train_{k}": v for k, v in train_signals.items()},
+                                **{f"val_{k}": v for k, v in val_signals.items()},
+                            }.items()
+                        )
+                    ),
+                )
+            if self.wandb_run is not None:
+                import wandb
+
+                log_dict = {
+                    "train/loss": float(epoch_loss),
+                    "lr": float(lr_rate),
+                    "epoch_time_s": epoch_time,
+                    "epoch": epoch,
+                }
+                if val_loss is not None:
+                    log_dict["val/loss"] = float(val_loss)
+                for signal, value in train_signals.items():
+                    log_dict[f"train/{signal}"] = float(value)
+                for signal, value in val_signals.items():
+                    log_dict[f"val/{signal}"] = float(value)
+                wandb.log(log_dict, step=epoch)
+
+    def _train_max_steps(
+        self,
+        data_loader: DataLoader,
+        val_loader: Optional[DataLoader],
+        lr_scheduler,
+        per_epoch: bool,
+    ) -> None:
+        eval_every = self.eval_every_steps or max(1, len(data_loader))
+        log_every = self.log_every_steps
+        steps_done = 0
+        epoch_index = 0
+        interval_loss_sum = 0.0
+        interval_signal_sums = {signal: 0.0 for signal in self.model.signals}
+        interval_batches = 0
+        total_loss_sum = 0.0
+        total_batches = 0
+        last_event_time = time.time()
+        self.model.train()
+        while steps_done < self.max_steps:
+            for data_batch in data_loader:
+                data_batch = data_batch.to(self.device)
+                self.optimizer.zero_grad()
+                data_batch = self.model(data_batch)
+                loss = self.loss_function(data_batch)
+                loss.backward()
+                if self.max_grad_norm != float("inf"):
+                    torch.nn.utils.clip_grad_norm_(
+                        self.model.parameters(), max_norm=self.max_grad_norm
+                    )
+                self.optimizer.step()
+                if lr_scheduler is not None and not per_epoch:
+                    lr_scheduler.step(float(loss.detach()))
+                with torch.no_grad():
+                    individual = self.signal_loss_function(data_batch)
+                loss_value = float(loss.detach())
+                steps_done += 1
+                interval_batches += 1
+                interval_loss_sum += loss_value
+                total_batches += 1
+                total_loss_sum += loss_value
+                for signal, value in individual.items():
+                    interval_signal_sums[signal] += float(value)
+
+                lr_rate = self._current_lr(lr_scheduler)
+                is_eval_step = (
+                    steps_done % eval_every == 0
+                    or steps_done >= self.max_steps
+                )
+                if (
+                    log_every
+                    and steps_done % log_every == 0
+                    and not is_eval_step
+                ):
+                    now = time.time()
+                    avg_loss = total_loss_sum / max(total_batches, 1)
+                    logging.info(
+                        "Step %d: train_loss=%.6f; lr=%.6g; time=%.2fs.",
+                        steps_done,
+                        avg_loss,
+                        lr_rate,
+                        now - last_event_time,
+                    )
+                    if self.wandb_run is not None:
+                        import wandb
+
+                        wandb.log(
+                            {
+                                "train/loss": float(avg_loss),
+                                "lr": float(lr_rate),
+                                "epoch_time_s": now - last_event_time,
+                                "epoch": epoch_index,
+                                "step": steps_done,
+                            },
+                            step=steps_done,
+                        )
+                    last_event_time = now
+
+                if is_eval_step:
+                    val_loss, val_signals = self._validate(val_loader)
+                    if val_loss is not None:
+                        self._save_best_backbone(val_loss, steps_done)
+                    lr_rate = self._current_lr(lr_scheduler)
+                    now = time.time()
+                    avg_train = interval_loss_sum / max(interval_batches, 1)
+                    avg_train_signals = {
+                        signal: value / max(interval_batches, 1)
+                        for signal, value in interval_signal_sums.items()
+                    }
+                    record = {
+                        "epoch": epoch_index,
+                        "step": steps_done,
+                        "train_loss": float(avg_train),
+                        "val_loss": (
+                            None if val_loss is None else float(val_loss)
+                        ),
+                        "lr": float(lr_rate),
+                        "epoch_time_s": float(now - last_event_time),
+                    }
+                    for signal, value in avg_train_signals.items():
+                        record[f"train_{signal}"] = float(value)
+                    for signal, value in val_signals.items():
+                        record[f"val_{signal}"] = float(value)
+                    self.eval_history.append(record)
+                    self.history.append(float(avg_train))
+
+                    if val_loss is None:
+                        logging.info(
+                            "Step %d: train_loss=%.6f; lr=%.6g; time=%.2fs.",
+                            steps_done,
+                            avg_train,
+                            lr_rate,
+                            now - last_event_time,
+                        )
+                    else:
+                        logging.info(
+                            "Step %d: train_loss=%.6f; val_loss=%.6f; "
+                            "lr=%.6g; time=%.2fs.",
+                            steps_done,
+                            avg_train,
+                            val_loss,
+                            lr_rate,
+                            now - last_event_time,
+                        )
+                    logging.info(
+                        "Step %d signals: %s.",
+                        steps_done,
+                        ", ".join(
+                            f"{name}={value:.6f}"
+                            for name, value in sorted(
+                                {
+                                    **{
+                                        f"train_{k}": v
+                                        for k, v in avg_train_signals.items()
+                                    },
+                                    **{
+                                        f"val_{k}": v
+                                        for k, v in val_signals.items()
+                                    },
+                                }.items()
+                            )
+                        ),
+                    )
+                    if self.wandb_run is not None:
+                        import wandb
+
+                        log_dict = {
+                            "train/loss": float(avg_train),
+                            "lr": float(lr_rate),
+                            "epoch_time_s": now - last_event_time,
+                            "epoch": epoch_index,
+                            "step": steps_done,
+                        }
+                        if val_loss is not None:
+                            log_dict["val/loss"] = float(val_loss)
+                        for signal, value in avg_train_signals.items():
+                            log_dict[f"train/{signal}"] = float(value)
+                        for signal, value in val_signals.items():
+                            log_dict[f"val/{signal}"] = float(value)
+                        wandb.log(log_dict, step=steps_done)
+
+                    last_event_time = now
+                    interval_loss_sum = 0.0
+                    interval_batches = 0
+                    interval_signal_sums = {
+                        signal: 0.0 for signal in self.model.signals
+                    }
+                if steps_done >= self.max_steps:
+                    break
+            if lr_scheduler is not None and per_epoch:
+                loss_for_scheduler = (
+                    self.eval_history[-1]["train_loss"]
+                    if self.eval_history
+                    else 0.0
+                )
+                lr_scheduler.step(loss_for_scheduler)
+            epoch_index += 1
 
     def train(self) -> List[float]:
         data_loader = DataLoader(
             self.dataset, batch_size=self.batch_size, shuffle=True
         )
+        val_loader = None
+        if self.val_dataset is not None:
+            val_loader = DataLoader(
+                self.val_dataset,
+                batch_size=self.val_batch_size,
+                shuffle=False,
+            )
         lr_scheduler, per_epoch = self._build_scheduler(data_loader)
 
         log_dir = self.log_dir
@@ -586,6 +965,10 @@ class GeometryPretrainingTrainer:
         self.create_logger(directory=log_dir)
         logging.info("You are using TrajCast geometry pretraining.")
         logging.info(f"Using {len(self.dataset)} configurations for training.")
+        if self.val_dataset is not None:
+            logging.info(
+                f"Using {len(self.val_dataset)} configurations for validation."
+            )
         data_config = self.config.get("data")
         if data_config:
             logging.info(
@@ -610,40 +993,23 @@ class GeometryPretrainingTrainer:
 
         train_start = time.time()
         self.history = []
+        self.eval_history = []
+        self.best_val_loss = float("inf")
         logging.info("Started training.")
-        for epoch in range(self.num_epochs):
-            epoch_start = time.time()
-            epoch_loss = self._train_epoch(
-                data_loader, lr_scheduler=lr_scheduler, per_epoch=per_epoch
+        if self.max_steps is not None:
+            self._train_max_steps(
+                data_loader,
+                val_loader,
+                lr_scheduler=lr_scheduler,
+                per_epoch=per_epoch,
             )
-            if lr_scheduler is not None:
-                lr_rate = lr_scheduler.return_lr(self.optimizer)
-            else:
-                lr_rate = self.optimizer.param_groups[0]["lr"]
-            if lr_scheduler is not None and per_epoch:
-                lr_scheduler.step(epoch_loss)
-            epoch_time = time.time() - epoch_start
-            self.history.append(epoch_loss)
-
-            logging.info(
-                "Epoch %d: train_loss=%.6f; lr=%.6g; time=%.2fs.",
-                epoch,
-                epoch_loss,
-                lr_rate,
-                epoch_time,
+        else:
+            self._train_epochs(
+                data_loader,
+                val_loader,
+                lr_scheduler=lr_scheduler,
+                per_epoch=per_epoch,
             )
-            if self.wandb_run is not None:
-                import wandb
-
-                wandb.log(
-                    {
-                        "train/loss": float(epoch_loss),
-                        "lr": float(lr_rate),
-                        "epoch_time_s": epoch_time,
-                        "epoch": epoch,
-                    },
-                    step=epoch,
-                )
 
         if self.model_save_path:
             directory = os.path.dirname(self.model_save_path)
@@ -651,15 +1017,47 @@ class GeometryPretrainingTrainer:
                 os.makedirs(directory, exist_ok=True)
             torch.save(self.model.state_dict(), self.model_save_path)
             logging.info("Final model saved to %s.", self.model_save_path)
+
+        training_time = time.time() - train_start
+        if self.metrics_save_path:
+            directory = os.path.dirname(self.metrics_save_path)
+            if directory:
+                os.makedirs(directory, exist_ok=True)
+            metrics = {
+                "config": self.config,
+                "eval_history": self.eval_history,
+                "best_val_loss": (
+                    None
+                    if not np.isfinite(self.best_val_loss)
+                    else float(self.best_val_loss)
+                ),
+                "dataset_size": len(self.dataset),
+                "val_dataset_size": (
+                    None
+                    if self.val_dataset is None
+                    else len(self.val_dataset)
+                ),
+                "num_parameters": n_params,
+                "training_time_s": training_time,
+            }
+            with open(self.metrics_save_path, "w") as metrics_file:
+                json.dump(metrics, metrics_file, indent=2)
+            logging.info("Metrics saved to %s.", self.metrics_save_path)
         logging.info("Training done.")
 
         if self.wandb_run is not None:
             import wandb
 
             wandb.summary["num_parameters"] = n_params
-            wandb.summary["training_time_s"] = time.time() - train_start
+            wandb.summary["training_time_s"] = training_time
             if self.model_save_path:
                 wandb.summary["final_model_path"] = self.model_save_path
+            if self.best_backbone_save_path:
+                wandb.summary["best_backbone_save_path"] = (
+                    self.best_backbone_save_path
+                )
+            if np.isfinite(self.best_val_loss):
+                wandb.summary["best_val_loss"] = float(self.best_val_loss)
             wandb.finish()
             self.wandb_run = None
         if self.log_file_handler is not None:

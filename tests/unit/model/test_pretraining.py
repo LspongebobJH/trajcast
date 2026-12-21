@@ -1,5 +1,7 @@
+import json
 import math
 import os
+import shutil
 import tempfile
 import unittest
 from unittest import mock
@@ -918,6 +920,114 @@ class TestGeometryPretrainingTrainer(unittest.TestCase):
         )
         with self.assertRaises(TypeError):
             invalid_scheduler_trainer.train()
+        with self.assertRaises(ValueError):
+            GeometryPretrainingTrainer(
+                make_trainer_config(extra_training={"max_steps": 0}),
+                dataset=graphs,
+            )
+        with self.assertRaises(ValueError):
+            GeometryPretrainingTrainer(
+                make_trainer_config(extra_training={"val_batch_size": 0}),
+                dataset=graphs,
+            )
+
+    def test_max_steps_validation_best_backbone_and_metrics(self):
+        graphs = make_aspirin_graphs(num_frames=2)
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            best_path = os.path.join(tmp_dir, "ckpt", "best_backbone.pt")
+            metrics_path = os.path.join(tmp_dir, "metrics.json")
+            log_dir = os.path.join(tmp_dir, "logs")
+            config = make_trainer_config(
+                num_epochs=1,
+                batch_size=1,
+                log_dir=log_dir,
+                extra_training={
+                    "max_steps": 4,
+                    "eval_every_steps": 2,
+                    "log_every_steps": 1,
+                    "val_batch_size": 1,
+                    "best_backbone_save_path": best_path,
+                    "metrics_save_path": metrics_path,
+                },
+            )
+            trainer = GeometryPretrainingTrainer(
+                config, dataset=graphs, val_dataset=graphs
+            )
+            history = trainer.train()
+
+            self.assertEqual(len(trainer.eval_history), 2)
+            self.assertEqual(len(history), 2)
+            self.assertTrue(all(math.isfinite(loss) for loss in history))
+            self.assertTrue(trainer.model.training)
+            self.assertTrue(os.path.exists(best_path))
+            with open(metrics_path, "r") as metrics_file:
+                metrics = json.load(metrics_file)
+            self.assertEqual(len(metrics["eval_history"]), 2)
+            self.assertEqual(
+                [record["step"] for record in metrics["eval_history"]],
+                [2, 4],
+            )
+            for record in metrics["eval_history"]:
+                self.assertTrue(math.isfinite(record["val_loss"]))
+                for signal in (
+                    "edge_vector",
+                    "edge_length",
+                    "three_body_angle",
+                ):
+                    self.assertIn(f"train_{signal}", record)
+                    self.assertIn(f"val_{signal}", record)
+                    self.assertTrue(
+                        math.isfinite(record[f"val_{signal}"])
+                    )
+
+            backbone = EfficientTrajCastModel(
+                config=dict(trainer.config["model"])
+            )
+            backbone.load_state_dict(
+                torch.load(best_path, map_location="cpu"), strict=True
+            )
+            log_files = os.listdir(log_dir)
+            self.assertEqual(len(log_files), 1)
+            with open(os.path.join(log_dir, log_files[0]), "r") as log_file:
+                log_text = log_file.read()
+            self.assertIn("Step 2: train_loss=", log_text)
+            self.assertIn("Step 4: train_loss=", log_text)
+            self.assertIn("val_loss=", log_text)
+            self.assertIn("val_edge_vector=", log_text)
+
+    def test_val_data_config_builds_validation_dataset(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            shutil.copy(
+                "tests/unit/data/data/aspirin_energy.extxyz",
+                os.path.join(tmp_dir, "aspirin_energy.extxyz"),
+            )
+            log_dir = os.path.join(tmp_dir, "logs")
+            config = make_trainer_config(
+                num_epochs=1, batch_size=2, log_dir=log_dir
+            )
+            data_config = {
+                "root": tmp_dir,
+                "name": "aspirin_train_subset",
+                "cutoff_radius": 5.0,
+                "files": ["aspirin_energy.extxyz"],
+                "atom_type_mapper": {1: 0, 6: 1, 8: 2},
+                "rename": True,
+                "subset_size": 2,
+            }
+            config["data"] = data_config
+            config["val_data"] = {
+                **data_config,
+                "name": "aspirin_val_subset",
+                "subset_size": 1,
+            }
+            config["training"]["val_batch_size"] = 1
+            trainer = GeometryPretrainingTrainer(config)
+            self.assertEqual(len(trainer.dataset), 2)
+            self.assertEqual(len(trainer.val_dataset), 1)
+            self.assertEqual(len(trainer.train()), 1)
+            self.assertTrue(
+                math.isfinite(trainer.eval_history[0]["val_loss"])
+            )
 
 
 class TestPretrainedBackboneTransfer(unittest.TestCase):
