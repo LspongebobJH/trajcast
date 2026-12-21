@@ -1,7 +1,6 @@
 [build-system]
 build-backend = "flit_core.buildapi"
 requires = [
-    "torch >= 2.4",
     "flit_core >=3.8.0,<4"
 ]
 
@@ -27,7 +26,30 @@ dependencies = [
     "tensorboard >= 2.18",
     "pyyaml >= 6.0.0",
     "torch-nl >= 0.3",
+    "wandb",
 ]
+
+[tool.uv]
+# Local training environment on H200 (CUDA 12.8): PyPI's torch 2.8.0 wheel is
+environments = [
+    "sys_platform == 'linux' and platform_machine == 'x86_64' and platform_python_implementation == 'CPython' and python_full_version == '3.13.*'",
+]
+# the cu128 build (nvidia-*-cu12 12.8 deps), matching the PyG wheels below.
+constraint-dependencies = [
+    "torch==2.8.0",
+    "torch-scatter==2.1.2",
+    "torch-cluster==1.6.3",
+]
+find-links = [
+    "wheels",
+]
+index-strategy = "unsafe-best-match"
+allow-insecure-host = ["mirrors.h.pjlab.org.cn"]
+
+[[tool.uv.index]]
+name = "internal-pypi"
+url = "http://mirrors.h.pjlab.org.cn/pypi/simple/"
+default = true
 
 [project.optional-dependencies]
 cueq = [

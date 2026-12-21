@@ -73,6 +73,7 @@ class TensorBoard:
         if not all([key in self._metrics_mapping.keys() for key in settings.keys()]):
             raise KeyError("Unknown metrics in Tensorboard settings!")
         self.metrics_to_record = settings
+        self.last_validation_maes = None
 
     @property
     def dimensions(self):
@@ -196,6 +197,7 @@ class TensorBoard:
                 {"validation": mae.item()},
                 epoch,
             )
+        self.last_validation_maes = {key: float(value) for key, value in maes.items()}
         return epoch_loss
 
     def _track_weights(self, epoch: int, model, every: int = 1):
@@ -235,6 +237,7 @@ class TensorBoard:
         maes: Optional[Dict] = {},
     ):
         validation_loss = None
+        self.last_validation_maes = None
 
         # loop over all metrics
         for metric, metric_args in self.metrics_to_record.items():

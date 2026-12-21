@@ -104,6 +104,7 @@ celerybeat.pid
 # Environments
 .env
 .venv
+.mineru
 env/
 venv/
 ENV/
@@ -133,3 +134,7 @@ events*
 *.pt
 log*
 *extxyz
+
+# MinerU runtime artifacts
+.mineru-service.lock
+blobs/
