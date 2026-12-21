@@ -56,6 +56,9 @@ def build_config(args):
         "atom_type_mapper": ATOM_TYPE_MAPPER,
         "rename": True,
     }
+    subset_transitions = int(round(5000 * args.y / 100)) + 28
+    if subset_transitions < 5028:
+        data_dict["subset_size"] = subset_transitions
     val_data_dict = {
         "root": data_root,
         "name": "uracil_val",
@@ -141,6 +144,8 @@ def build_config(args):
         train_dict["scheduler"] = scheduler
         train_dict["scheduler_settings"] = scheduler_settings
         train_dict["chained_scheduler_hp"] = chained_scheduler_hp
+    if args.pretrained_ckpt:
+        train_dict["pretrained_ckpt"] = args.pretrained_ckpt
     return {"model": model_dict, "data": data_dict, "training": train_dict}
 
 
@@ -151,6 +156,8 @@ def main():
     parser.add_argument("--batch-size", type=int, default=128)
     parser.add_argument("--lr", type=float, default=1e-3)
     parser.add_argument("--epochs", type=int, default=100)
+    parser.add_argument("--y", type=int, default=100)
+    parser.add_argument("--pretrained-ckpt", default=None)
     parser.add_argument("--val-batch-size", type=int, default=256)
     parser.add_argument("--max-grad-norm", type=float, default=0.5)
     parser.add_argument("--hidden-channels", type=int, default=64)
@@ -175,6 +182,8 @@ def main():
     )
     parser.add_argument("--config-only", action="store_true")
     args = parser.parse_args()
+    if args.y <= 0 or args.y > 100:
+        raise ValueError("y must be in (0, 100].")
 
     exp_dir = os.path.join(args.log_root, args.exp)
     os.makedirs(exp_dir, exist_ok=True)
@@ -196,7 +205,8 @@ def main():
     print(f"Saved effective config to {effective_config_path}", flush=True)
     print(
         f"Experiment {args.exp}: seed={args.seed} batch={args.batch_size} lr={args.lr} "
-        f"epochs={args.epochs} device={args.device}",
+        f"epochs={args.epochs} y={args.y} "
+        f"pretrained_ckpt={args.pretrained_ckpt} device={args.device}",
         flush=True,
     )
     trainer.train()

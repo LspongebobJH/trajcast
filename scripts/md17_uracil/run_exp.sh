@@ -10,6 +10,7 @@ EXP_DIR="$ROOT/logs/trajcast_md17/$EXP"
 mkdir -p "$EXP_DIR/wandb"
 export CUDA_VISIBLE_DEVICES=$GPU
 export WANDB_DIR="$EXP_DIR/wandb"
+export PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}"
 PY="$ROOT/.venv/bin/python"
 SCRIPT_DIR="$ROOT/scripts/md17_uracil"
 
