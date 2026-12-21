@@ -6,6 +6,13 @@ TrajCast on MD17 uracil, followed by conditional-generation finetuning.
 
 ## Current status
 
+- **2026-12-21 22-24 HKT**: constant-lr pretraining sweep COMPLETE: all 18/18
+  runs DONE (0 failed), all 18 best backbones finite; best val MSE range
+  0.4448-0.6348 (X20 tau2 final best 0.5601/0.4608). Cosine pilots DONE:
+  lr=1e-3 best 5.9421 @1500, lr=1e-4 best 7.0984 @1500; uploaded to wandb
+  `trajcast_pretrain` runs `pikaf6ya` (pilot_cos_lr1e-3) and `7jd32kv8`
+  (pilot_cos_lr1e-4). PAUSED awaiting user starting-lr selection before
+  launching the 18 PT_cos_* runs; 19-arm cosine+baseline finetuning planned.
 - **2026-12-21 22-20 HKT**: per user instruction, finetuning of the 18
   non-cosine (constant-lr) pretrained arms is deferred for now. Immediate
   finetuning sweep = 19 arms (18 cosine-lr + baseline) x 5 Y x 3 seeds = 285
@@ -42,8 +49,8 @@ Updated 2026-12-21 22-15 HKT.
 | `pilot2_lr1e-2` | lr pilot (600 steps) | lr=1e-2, bs512, X=100 tau=1 vs=0.1, wandb off | DONE | best val 5.8156 @600 |
 | `pilot3_lr3e-3` | lr pilot (1200 steps) | lr=3e-3, bs512, X=100 tau=1 vs=0.1, wandb off | DONE | best val 5.8579 @1200 |
 | `pilot3_lr1e-2` | lr pilot (1200 steps) | lr=1e-2, bs512, X=100 tau=1 vs=0.1, wandb off | DONE | best val 1.4365 @1200 |
-| `pilot_cos_lr1e-3` | cosine lr pilot | lr=1e-3, bs512, X=100 tau=1 vs=0.1, cosine T_max=5000 eta_min=1e-5 1500 steps wandb off | RUNNING | best val 6.0082 @600 |
-| `pilot_cos_lr1e-4` | cosine lr pilot | lr=1e-4, bs512, X=100 tau=1 vs=0.1, cosine T_max=5000 eta_min=1e-5 1500 steps wandb off | RUNNING | - |
+| `pilot_cos_lr1e-3` | cosine lr pilot | lr=1e-3, bs512, X=100 tau=1 vs=0.1, cosine T_max=5000 eta_min=1e-5 1500 steps; uploaded wandb run `pikaf6ya` | DONE | best val 5.9421 @1500 |
+| `pilot_cos_lr1e-4` | cosine lr pilot | lr=1e-4, bs512, X=100 tau=1 vs=0.1, cosine T_max=5000 eta_min=1e-5 1500 steps; uploaded wandb run `7jd32kv8` | DONE | best val 7.0984 @1500 |
 | `pilot_cos_lr3e-4` | cosine lr pilot | lr=3e-4, bs512, X=100 tau=1 vs=0.1, cosine T_max=5000 1500 steps | STOPPED 22:13 | stopped at step 400 (superseded; not in requested lr set) |
 | `smoke_pretrain_20261221` | E2E smoke pretraining | X=20 tau=1 vs=0.1 20 steps bs64 | DONE | best_backbone + metrics.json written |
 | `smoke_ft_Y20_s100` | E2E smoke finetune | Y=20 1 epoch pretrained ckpt | FAIL | import path pointed at ../trajcast; fixed via PYTHONPATH (email import-path-mismatch) |
@@ -63,8 +70,8 @@ Updated 2026-12-21 22-15 HKT.
 | X20_tau0_vs0p5 | `PT_X20_tau0_vs0p5` | DONE | 0.4872 @4000 |
 | X20_tau1_vs0p1 | `PT_X20_tau1_vs0p1` | DONE | 0.5987 @3600 |
 | X20_tau1_vs0p5 | `PT_X20_tau1_vs0p5` | DONE | 0.4894 @3600 |
-| X20_tau2_vs0p1 | `PT_X20_tau2_vs0p1` | RUNNING (step 2200/4000) | 0.8400 @1600 |
-| X20_tau2_vs0p5 | `PT_X20_tau2_vs0p5` | RUNNING (step 2200/4000) | 0.6854 @2000 |
+| X20_tau2_vs0p1 | `PT_X20_tau2_vs0p1` | DONE | 0.5601 @4000 |
+| X20_tau2_vs0p5 | `PT_X20_tau2_vs0p5` | DONE | 0.4608 @4000 |
 | X60_tau0_vs0p1 | `PT_X60_tau0_vs0p1` | DONE | 0.5182 @4000 |
 | X60_tau0_vs0p5 | `PT_X60_tau0_vs0p5` | DONE | 0.5366 @3600 |
 | X60_tau1_vs0p1 | `PT_X60_tau1_vs0p1` | DONE | 0.4706 @4000 |
@@ -94,8 +101,8 @@ Fixed: CosineAnnealingLR per optimizer step, T_max=5000, eta_min=1e-5, base lr s
 | cos_X20_tau0_vs0p5 | `PT_cos_X20_tau0_vs0p5` | QUEUED | starts after constant-lr sweep + lr pilots |
 | cos_X20_tau1_vs0p1 | `PT_cos_X20_tau1_vs0p1` | QUEUED | starts after constant-lr sweep + lr pilots |
 | cos_X20_tau1_vs0p5 | `PT_cos_X20_tau1_vs0p5` | QUEUED | starts after constant-lr sweep + lr pilots |
-| cos_X20_tau2_vs0p1 | `PT_cos_X20_tau2_vs0p1` | QUEUED | starts after constant-lr sweep + lr pilots |
-| cos_X20_tau2_vs0p5 | `PT_cos_X20_tau2_vs0p5` | QUEUED | starts after constant-lr sweep + lr pilots |
+| cos_X20_tau2_vs0p1 | `PT_cos_X20_tau2_vs0p1` | QUEUED | waiting user lr selection (pilots 1e-3 vs 1e-4) |
+| cos_X20_tau2_vs0p5 | `PT_cos_X20_tau2_vs0p5` | QUEUED | waiting user lr selection (pilots 1e-3 vs 1e-4) |
 
 ### Finetuning — finished / reused runs
 
@@ -343,8 +350,8 @@ Status column: best validation total MSE at the best-checkpoint step (val batch
 | X20_tau0_vs0.5 | 20 | 1605 | 0 | 0.5 | `PT_X20_tau0_vs0.5` | DONE 22:04, 0.4872 @4000 |
 | X20_tau1_vs0.1 | 20 | 1605 | 1 | 0.1 | `PT_X20_tau1_vs0.1` | DONE 22:04, 0.5987 @3600 |
 | X20_tau1_vs0.5 | 20 | 1605 | 1 | 0.5 | `PT_X20_tau1_vs0.5` | DONE 22:04, 0.4894 @3600 |
-| X20_tau2_vs0.1 | 20 | 1605 | 2 | 0.1 | `PT_X20_tau2_vs0.1` | RUNNING step 2000/4000, best 0.8400 @1600 |
-| X20_tau2_vs0.5 | 20 | 1605 | 2 | 0.5 | `PT_X20_tau2_vs0.5` | RUNNING step 2000/4000, best 0.6854 @2000 |
+| X20_tau2_vs0.1 | 20 | 1605 | 2 | 0.1 | `PT_X20_tau2_vs0.1` | DONE 22:23, 0.5601 @4000 |
+| X20_tau2_vs0.5 | 20 | 1605 | 2 | 0.5 | `PT_X20_tau2_vs0.5` | DONE 22:23, 0.4608 @4000 |
 
 ### Cosine-LR repeat grid (18 configurations)
 

@@ -98,6 +98,10 @@
   curves and select starting lr themselves. Added `plot_cosine_pilots.py`
   (val total/per-signal curves + table). Cosine sweep will NOT launch until
   user confirms lr.
+- **2026-12-21 22-23 HKT**: Constant-lr pretraining sweep COMPLETE: all 18/18
+  runs DONE (0 failed), 18 best backbones present and all finite. X20 tau2 final
+  best val: vs0.1 0.5601 @4000, vs0.5 0.4608 @4000. Cosine pilots DONE and
+  uploaded to wandb (`pikaf6ya`, `7jd32kv8`); paused awaiting user lr selection.
 - **2026-12-21 22-22 HKT**: Both cosine pilots DONE (1500 steps, T_max=5000):
   lr=1e-3 best val 5.9421 @1500; lr=1e-4 best val 7.0984 @1500. Uploaded the
   recorded curves to wandb project `trajcast_pretrain` (entity mr_spongebob):
