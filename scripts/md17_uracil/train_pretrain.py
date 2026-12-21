@@ -143,7 +143,7 @@ def main():
     parser.add_argument(
         "--scheduler", default="none", choices=["none", "cosine"]
     )
-    parser.add_argument("--cosine-tmax", type=int, default=4000)
+    parser.add_argument("--cosine-tmax", type=int, default=5000)
     parser.add_argument("--cosine-eta-min", type=float, default=1e-5)
     parser.add_argument("--eval-every-steps", type=int, default=400)
     parser.add_argument("--log-every-steps", type=int, default=100)

@@ -75,3 +75,9 @@
   37 arms (18 constant + 18 cosine + baseline). Replying in
   `emails/2026-12-21/add_lr_scheduler.md`; cosine sweep queued to start after
   current sweep completes (~22:25 HKT).
+- **2026-12-21 22-05 HKT**: User revised cosine-set settings: lr=1e-2 too
+  large; tune starting lr in [1e-4, 1e-3], raise epochs to 5000, do not test
+  1e-2. Replied 22-12 (interpreting 5000 epochs as 5000 optimizer steps).
+  Started cosine pilots at lr 1e-3 and 3e-4 (steps 1500, T_max 5000, eta_min
+  1e-5) on GPUs 2-3 at 22:10 while constant-lr X20 tau2 jobs finish on GPUs
+  0-1; lr 1e-4 pilot queued after ~22:23.

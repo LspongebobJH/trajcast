@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 # Queue and run the 18 cosine-scheduled geometry-pretraining configs across 4 GPUs.
-# Fixed (not swept) cosine hyperparameters: T_max=4000 steps, eta_min=1e-5,
-# stepped per optimizer step; base lr 1e-2; same X x tau x v_scale grid.
+# Fixed (not swept) cosine hyperparameters: T_max=5000 steps, eta_min=1e-5,
+# stepped per optimizer step; base lr chosen from 1e-3/1e-4 pilot; same grid.
 set -u
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
 cd "$ROOT"
 BS=${1:-512}
-LR=${2:-1e-2}
-STEPS=${3:-4000}
+LR=${2:?lr required}
+STEPS=${3:-5000}
 VAL_BS=${4:-512}
 EVAL_EVERY=${5:-400}
 LOG_EVERY=${6:-100}
-COS_TMAX=${7:-4000}
+COS_TMAX=${7:-5000}
 COS_ETA=${8:-1e-5}
 QUEUE_DIR="$ROOT/logs/trajcast_pretrain"
 mkdir -p "$QUEUE_DIR"
