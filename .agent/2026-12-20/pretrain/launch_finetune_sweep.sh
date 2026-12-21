@@ -14,11 +14,13 @@ DRIVER="$QUEUE_DIR/sweep_driver.log"
 : > "$LOCK"
 
 ARMS=("base")
-for X in 100 60 20; do
-  for TAU in 0 1 2; do
-    for VS in 0.1 0.5; do
-      TAG=$(echo "$VS" | sed 's/\./p/g')
-      ARMS+=("X${X}_tau${TAU}_vs${TAG}")
+for PREFIX in "" "cos_"; do
+  for X in 100 60 20; do
+    for TAU in 0 1 2; do
+      for VS in 0.1 0.5; do
+        TAG=$(echo "$VS" | sed 's/\./p/g')
+        ARMS+=("${PREFIX}X${X}_tau${TAU}_vs${TAG}")
+      done
     done
   done
 done

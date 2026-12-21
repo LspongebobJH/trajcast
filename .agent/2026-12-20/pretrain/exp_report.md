@@ -6,6 +6,13 @@ TrajCast on MD17 uracil, followed by conditional-generation finetuning.
 
 ## Current status
 
+- **2026-12-21 21-58 HKT**: user requested a cosine-LR repeat of the pretraining
+  set (email `emails/2026-12-21/add_lr_scheduler.md`, 21-54): added
+  `--scheduler cosine` (`CosineAnnealingLR` per-step, fixed `T_max=4000`,
+  `eta_min=1e-5`, base lr 1e-2) to `train_pretrain.py`, a unit test, the
+  `PT_cos_*` sweep launcher, and constant/cosine-aware finetuning/plot scripts.
+  Cosine sweep will start after the current constant-lr sweep finishes (~22:25
+  HKT); finetuning sweep now covers 37 arms (18 constant + 18 cosine + baseline).
 - **2026-12-21 21-50 HKT**: implementation + tests complete; Phase A selected
   pretraining setting batch 512 / lr 1e-2 / workers 8 / pinned memory (96.2%
   mean GPU util). Pretraining sweep: **12/18 runs DONE** (all X=100 and X=60
@@ -27,6 +34,10 @@ TrajCast on MD17 uracil, followed by conditional-generation finetuning.
   `X x tau x v_scale` = `{100, 60, 20} x {0, 1, 2} x {0.1, 0.5}` = 18
   configurations; every config writes `tau` and `v_scale` explicitly (no
   defaults).
+- **Cosine-LR repeat (21-54 HKT request)**: same 18 configurations with fixed
+  cosine schedule `CosineAnnealingLR` stepped per optimizer step, `T_max=4000`,
+  `eta_min=1e-5`, base lr 1e-2, no warmup; exp names `PT_cos_X...` (18 more
+  pretraining runs, 36 total).
 - **Finetuning**: first Y% of training clips in time order, Y in
   {100, 80, 60, 40, 20}; R2 recipe fixed (batch 128, lr 3e-3, 100 epochs);
   seeds 100/101/102; one Y finished before moving to the next Y.
@@ -101,15 +112,26 @@ Status column: best validation total MSE at the best-checkpoint step (val batch
 | X20_tau2_vs0.1 | 20 | 1605 | 2 | 0.1 | `PT_X20_tau2_vs0.1` | queued (wave 5) |
 | X20_tau2_vs0.5 | 20 | 1605 | 2 | 0.5 | `PT_X20_tau2_vs0.5` | queued (wave 5) |
 
+### Cosine-LR repeat grid (18 configurations)
+
+Same X / frames / tau / v_scale as the table above; exp name
+`PT_cos_X{X}_tau{tau}_vs{tag}`; scheduler `CosineAnnealingLR` per optimizer step
+with `T_max=4000`, `eta_min=1e-5`, base lr 1e-2, 4000 steps, eval every 400,
+seed 100. All 18 arms are queued after the constant-lr sweep; finetuning
+checkpoints will be `logs/trajcast_pretrain/PT_cos_.../best_backbone.pt`.
+
 ### Finetuning run matrix
 
-- For each Y in {100, 80, 60, 40, 20}: 19 arms (18 pretrained + baseline) x 3
-  seeds = 57 runs. Baseline Y=100 seeds 100/101/102 map to existing
-  `logs/trajcast_md17/R2_bs128_lr3e-3_s{100,101,102}` (reused).
-- New runs: 282 (18 arms x 15 runs + baseline x 12 runs at Y<100).
-- Naming: `ft_X{X}_tau{T}_vs{0p1|0p5}_Y{Y}_s{seed}` and `ft_base_Y{Y}_s{seed}`.
+- For each Y in {100, 80, 60, 40, 20}: 37 arms (18 constant-lr pretrained + 18
+  cosine-lr pretrained + baseline) x 3 seeds = 111 runs. Baseline Y=100 seeds
+  100/101/102 map to existing `logs/trajcast_md17/R2_bs128_lr3e-3_s{100,101,102}`
+  (reused).
+- New runs: 552 (36 pretrained arms x 15 runs + baseline x 12 runs at Y<100;
+  3 baseline Y=100 seeds reused).
+- Naming: `ft_{arm}_Y{Y}_s{seed}` where `arm` is `base`,
+  `X{X}_tau{T}_vs{0p1|0p5}`, or `cos_X{X}_tau{T}_vs{0p1|0p5}`.
   All pretrained arms pass `--pretrained-ckpt
-  logs/trajcast_pretrain/PT_X{X}_tau{T}_vs{0p1|0p5}/best_backbone.pt`.
+  logs/trajcast_pretrain/PT_<arm>/best_backbone.pt`.
 
 ### Phase A (GPU-utilization tuning)
 

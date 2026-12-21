@@ -1,12 +1,16 @@
 """Collect pretraining/finetuning experiment results and draw figures.
 
 Outputs in .agent/2026-12-20/pretrain/figs/:
-- val_loss_Y{Y}.png: val loss vs finetuning steps for all arms at fixed Y
-  (3 panels for X=100/60/20, 6 tau x v_scale curves + baseline in each panel).
-- finetune_metrics_vs_Y.png: ADE / FDE / best val loss vs Y across all arms
-  (3x3 panels: rows metrics, columns X; baseline included).
+- val_loss_Y{Y}.png: finetuning val loss vs steps for all arms at fixed Y
+  (2 rows constant/cosine LR x 3 columns X=100/60/20; tau x v_scale curves +
+  baseline in each panel).
+- finetune_metrics_vs_Y_constant.png / finetune_metrics_vs_Y_cosine.png:
+  ADE / FDE / best val loss vs Y across all arms of one scheduler (3x3 panels:
+  rows metrics, columns X; baseline included).
+- finetune_metrics_vs_Y.png: summary of best constant-lr and best cosine-lr arm
+  per X vs baseline.
 - pretrain_val_mse.png: pretraining validation MSE (total) vs steps
-  (3x3 panels: rows X, columns tau; v_scale lines).
+  (3x3 panels: rows X, columns tau; v_scale colors, scheduler line styles).
 - results.json: all curves, metrics and summary tables.
 """
 
@@ -27,14 +31,17 @@ TAU_VALUES = [0, 1, 2]
 VS_VALUES = [0.1, 0.5]
 Y_VALUES = [100, 80, 60, 40, 20]
 SEEDS = [100, 101, 102]
+ARM_KINDS = [("", "constant"), ("cos_", "cosine")]
 BASE_ARM = "base"
 PT_LOG_ROOT = "logs/trajcast_pretrain"
 FT_LOG_ROOT = "logs/trajcast_md17"
 LEGACY_BASE_Y100 = "R2_bs128_lr3e-3_s{seed}"
 
 COLORS = {0: "#2a78d6", 1: "#eb6834", 2: "#1b9e77"}
+VS_COLORS = {0.1: "#2a78d6", 0.5: "#eb6834"}
 BASE_COLOR = "#111111"
 VS_STYLE = {0.1: "-", 0.5: "--"}
+KIND_STYLE = {"": "-", "cos_": ":"}
 SURFACE, INK, INK2, GRID = "#fcfcfb", "#0b0b0b", "#52514e", "#e4e3df"
 BATCH_SIZE = 128
 
@@ -43,16 +50,16 @@ def vs_tag(vs):
     return str(vs).replace(".", "p")
 
 
-def arm_id(x, tau, vs):
-    return f"X{x}_tau{tau}_vs{vs_tag(vs)}"
+def arm_id(x, tau, vs, prefix=""):
+    return f"{prefix}X{x}_tau{tau}_vs{vs_tag(vs)}"
 
 
 def arm_label(x, tau, vs):
     return f"X={x}, tau={tau}, v_scale={vs}"
 
 
-def pt_exp(x, tau, vs):
-    return f"PT_{arm_id(x, tau, vs)}"
+def pt_exp_for_arm(arm):
+    return f"PT_{arm}"
 
 
 def ft_exp(arm, y, seed):
@@ -120,7 +127,6 @@ def read_pretrain_metrics(exp_dir):
 
 
 def mean_std_curves(seed_curves):
-    """seed_curves: list of same-length lists -> mean/std over seeds."""
     if not seed_curves:
         return None, None
     arr = np.asarray(seed_curves, dtype=float)
@@ -138,57 +144,62 @@ def style_axes(ax):
     ax.set_axisbelow(True)
 
 
+def all_arms():
+    arms = [BASE_ARM]
+    for prefix, _ in ARM_KINDS:
+        for x in X_VALUES:
+            for tau in TAU_VALUES:
+                for vs in VS_VALUES:
+                    arms.append(arm_id(x, tau, vs, prefix))
+    return arms
+
+
 def collect_all():
     data = {
         "pretrain": {},
         "finetune": {},
         "summary": {"pretrain": {}, "finetune": {}},
     }
-    arms = [BASE_ARM] + [
-        arm_id(x, tau, vs)
-        for x in X_VALUES
-        for tau in TAU_VALUES
-        for vs in VS_VALUES
-    ]
+    arms = all_arms()
     data["arms"] = arms
 
     # Pretraining metrics
-    for x in X_VALUES:
-        for tau in TAU_VALUES:
-            for vs in VS_VALUES:
-                exp = pt_exp(x, tau, vs)
-                metrics = read_pretrain_metrics(os.path.join(PT_LOG_ROOT, exp))
-                if metrics is None:
-                    continue
-                history = metrics.get("eval_history", [])
-                data["pretrain"][arm_id(x, tau, vs)] = {
-                    "exp": exp,
-                    "steps": [r["step"] for r in history],
-                    "train_loss": [r.get("train_loss") for r in history],
-                    "val_loss": [r.get("val_loss") for r in history],
-                    "val_edge_vector": [
-                        r.get("val_edge_vector") for r in history
-                    ],
-                    "val_edge_length": [
-                        r.get("val_edge_length") for r in history
-                    ],
-                    "val_three_body_angle": [
-                        r.get("val_three_body_angle") for r in history
-                    ],
-                    "best_val_loss": metrics.get("best_val_loss"),
-                    "best_record": (
-                        min(
-                            (
-                                r
-                                for r in history
-                                if r.get("val_loss") is not None
-                            ),
-                            key=lambda r: r["val_loss"],
-                        )
-                        if history
-                        else None
-                    ),
-                }
+    for prefix, _ in ARM_KINDS:
+        for x in X_VALUES:
+            for tau in TAU_VALUES:
+                for vs in VS_VALUES:
+                    arm = arm_id(x, tau, vs, prefix)
+                    exp = pt_exp_for_arm(arm)
+                    metrics = read_pretrain_metrics(
+                        os.path.join(PT_LOG_ROOT, exp)
+                    )
+                    if metrics is None:
+                        continue
+                    history = metrics.get("eval_history", [])
+                    val_records = [
+                        r for r in history if r.get("val_loss") is not None
+                    ]
+                    data["pretrain"][arm] = {
+                        "exp": exp,
+                        "steps": [r["step"] for r in history],
+                        "train_loss": [r.get("train_loss") for r in history],
+                        "val_loss": [r.get("val_loss") for r in history],
+                        "val_edge_vector": [
+                            r.get("val_edge_vector") for r in history
+                        ],
+                        "val_edge_length": [
+                            r.get("val_edge_length") for r in history
+                        ],
+                        "val_three_body_angle": [
+                            r.get("val_three_body_angle") for r in history
+                        ],
+                        "best_val_loss": metrics.get("best_val_loss"),
+                        "best_record": (
+                            min(val_records, key=lambda r: r["val_loss"])
+                            if val_records
+                            else None
+                        ),
+                    }
 
     # Finetuning curves/metrics
     for y in Y_VALUES:
@@ -213,9 +224,7 @@ def collect_all():
                     "train_loss": curve["train_loss"],
                     "best_val_loss": min(curve["val_loss"]),
                     "best_epoch": int(
-                        curve["epochs"][
-                            int(np.argmin(curve["val_loss"]))
-                        ]
+                        curve["epochs"][int(np.argmin(curve["val_loss"]))]
                     ),
                 }
                 if evaluation is not None:
@@ -224,9 +233,6 @@ def collect_all():
             if not seed_metrics:
                 continue
             curve_mean, curve_std = mean_std_curves(seed_curves)
-            stable = [
-                m for m in seed_metrics if m.get("ade_mean") is not None
-            ]
             summary = {
                 "num_seeds": len(seed_metrics),
                 "batches_per_epoch": batches,
@@ -234,12 +240,7 @@ def collect_all():
                 "val_loss_mean": curve_mean.tolist(),
                 "val_loss_std": curve_std.tolist(),
             }
-            for key in (
-                "ade_mean",
-                "fde_mean",
-                "best_val_loss",
-                "best_epoch",
-            ):
+            for key in ("ade_mean", "fde_mean", "best_val_loss", "best_epoch"):
                 vals = [m[key] for m in seed_metrics if m.get(key) is not None]
                 if vals:
                     summary[f"{key}_mean"] = float(np.mean(vals))
@@ -248,9 +249,7 @@ def collect_all():
                 sum(m.get("nan_windows", 0) or 0 for m in seed_metrics)
             )
             summary["exploded_windows_total"] = int(
-                sum(
-                    m.get("exploded_windows", 0) or 0 for m in seed_metrics
-                )
+                sum(m.get("exploded_windows", 0) or 0 for m in seed_metrics)
             )
             data["finetune"][str(y)][arm] = {
                 "seeds": seed_metrics,
@@ -258,9 +257,7 @@ def collect_all():
             }
 
     for arm in arms:
-        if any(
-            arm in data["finetune"].get(str(y), {}) for y in Y_VALUES
-        ):
+        if any(arm in data["finetune"].get(str(y), {}) for y in Y_VALUES):
             data["summary"]["finetune"][arm] = {
                 str(y): data["finetune"][str(y)][arm]["summary"]
                 for y in Y_VALUES
@@ -292,43 +289,57 @@ def plot_val_loss_per_y(data, outdir):
         if not y_data:
             continue
         fig, axes = plt.subplots(
-            1, 3, figsize=(14.0, 4.2), sharey=True, facecolor=SURFACE
+            2,
+            3,
+            figsize=(14.0, 7.6),
+            sharey=False,
+            facecolor=SURFACE,
         )
-        max_steps = 0
-        for ax, x in zip(axes, X_VALUES):
-            style_axes(ax)
-            base = y_data.get(BASE_ARM)
-            if base:
-                s = base["summary"]
-                ax.plot(
-                    s["steps"],
-                    s["val_loss_mean"],
-                    color=BASE_COLOR,
-                    linewidth=2.4,
-                    label="Baseline (no pretraining)",
-                    zorder=5,
-                )
-                max_steps = max(max_steps, s["steps"][-1])
-            for tau in TAU_VALUES:
-                for vs in VS_VALUES:
-                    arm = arm_id(x, tau, vs)
-                    entry = y_data.get(arm)
-                    if not entry:
-                        continue
-                    s = entry["summary"]
+        for row, (prefix, kind) in enumerate(ARM_KINDS):
+            for col, x in enumerate(X_VALUES):
+                ax = axes[row][col]
+                style_axes(ax)
+                base = y_data.get(BASE_ARM)
+                if base:
+                    s = base["summary"]
                     ax.plot(
                         s["steps"],
                         s["val_loss_mean"],
-                        color=COLORS[tau],
-                        linestyle=VS_STYLE[vs],
-                        linewidth=1.6,
-                        label=arm_label(x, tau, vs),
+                        color=BASE_COLOR,
+                        linewidth=2.2,
+                        label="Baseline (no pretraining)",
+                        zorder=5,
                     )
-                    max_steps = max(max_steps, s["steps"][-1])
-            ax.set_title(f"X = {x}%", color=INK, fontsize=10)
-            ax.set_xlabel("Finetuning optimizer steps", color=INK2, fontsize=8)
-        axes[0].set_ylabel("Validation loss (MSE)", color=INK2, fontsize=8)
-        axes[0].legend(frameon=False, fontsize=7, labelcolor=INK2)
+                for tau in TAU_VALUES:
+                    for vs in VS_VALUES:
+                        arm = arm_id(x, tau, vs, prefix)
+                        entry = y_data.get(arm)
+                        if not entry:
+                            continue
+                        s = entry["summary"]
+                        ax.plot(
+                            s["steps"],
+                            s["val_loss_mean"],
+                            color=COLORS[tau],
+                            linestyle=VS_STYLE[vs],
+                            linewidth=1.5,
+                            label=arm_label(x, tau, vs),
+                        )
+                if row == 0:
+                    ax.set_title(f"X = {x}%", color=INK, fontsize=10)
+                if col == 0:
+                    ax.set_ylabel(
+                        f"{kind} LR\nvalidation loss (MSE)",
+                        color=INK2,
+                        fontsize=8,
+                    )
+                if row == 1:
+                    ax.set_xlabel(
+                        "Finetuning optimizer steps", color=INK2, fontsize=8
+                    )
+            axes[row][0].legend(
+                frameon=False, fontsize=6.5, labelcolor=INK2
+            )
         fig.suptitle(
             f"Finetuning validation loss vs steps (Y = {y}% training clips)",
             color=INK,
@@ -342,7 +353,7 @@ def plot_val_loss_per_y(data, outdir):
     return paths
 
 
-def plot_metrics_vs_y(data, outdir):
+def plot_metrics_vs_y_for_kind(data, outdir, prefix, kind):
     metrics = [
         ("ade_mean", "Test ADE (lower is better)"),
         ("fde_mean", "Test FDE (lower is better)"),
@@ -377,7 +388,7 @@ def plot_metrics_vs_y(data, outdir):
                 )
             for tau in TAU_VALUES:
                 for vs in VS_VALUES:
-                    arm = arm_id(x, tau, vs)
+                    arm = arm_id(x, tau, vs, prefix)
                     xs, ys, errs = [], [], []
                     for y in sorted(Y_VALUES):
                         entry = data["finetune"].get(str(y), {}).get(arm)
@@ -407,7 +418,9 @@ def plot_metrics_vs_y(data, outdir):
             if col == 0:
                 ax.set_ylabel(title, color=INK2, fontsize=8)
             if row == len(metrics) - 1:
-                ax.set_xlabel("Finetuning data fraction Y (%)", color=INK2, fontsize=8)
+                ax.set_xlabel(
+                    "Finetuning data fraction Y (%)", color=INK2, fontsize=8
+                )
                 ax.set_xticks(sorted(Y_VALUES))
     handles, labels = axes[0][0].get_legend_handles_labels()
     fig.legend(
@@ -421,11 +434,116 @@ def plot_metrics_vs_y(data, outdir):
         bbox_to_anchor=(0.5, -0.01),
     )
     fig.suptitle(
-        "Finetuning test metrics vs training-data fraction Y by pretraining setting",
+        f"Finetuning test metrics vs training-data fraction Y ({kind} LR)",
         color=INK,
         fontsize=11,
     )
     fig.tight_layout(rect=(0, 0.06, 1, 0.97))
+    path = os.path.join(outdir, f"finetune_metrics_vs_Y_{kind}.png")
+    fig.savefig(path, dpi=160, facecolor=SURFACE)
+    plt.close(fig)
+    return path
+
+
+def plot_metrics_vs_y_best(data, outdir):
+    metrics = [
+        ("ade_mean", "Test ADE (lower is better)"),
+        ("fde_mean", "Test FDE (lower is better)"),
+        ("best_val_loss_mean", "Best validation loss (lower is better)"),
+    ]
+    fig, axes = plt.subplots(
+        len(metrics),
+        len(X_VALUES),
+        figsize=(14.0, 10.0),
+        facecolor=SURFACE,
+    )
+    for row, (metric, title) in enumerate(metrics):
+        for col, x in enumerate(X_VALUES):
+            ax = axes[row][col]
+            style_axes(ax)
+            base_xs, base_ys = [], []
+            for y in sorted(Y_VALUES):
+                entry = data["finetune"].get(str(y), {}).get(BASE_ARM)
+                if entry and metric in entry["summary"]:
+                    base_xs.append(y)
+                    base_ys.append(entry["summary"][metric])
+            if base_xs:
+                ax.plot(
+                    base_xs,
+                    base_ys,
+                    color=BASE_COLOR,
+                    linewidth=2.2,
+                    marker="o",
+                    markersize=4,
+                    label="Baseline (no pretraining)",
+                    zorder=5,
+                )
+            for prefix, kind in ARM_KINDS:
+                best_arm = None
+                best_score = None
+                for tau in TAU_VALUES:
+                    for vs in VS_VALUES:
+                        arm = arm_id(x, tau, vs, prefix)
+                        scores = [
+                            entry["summary"].get("ade_mean")
+                            for entry in data["finetune"].values()
+                            if arm in entry
+                            and entry[arm]["summary"].get("ade_mean")
+                            is not None
+                        ]
+                        if not scores:
+                            continue
+                        score = float(np.mean(scores))
+                        if best_score is None or score < best_score:
+                            best_score = score
+                            best_arm = arm
+                if best_arm is None:
+                    continue
+                xs, ys = [], []
+                for y in sorted(Y_VALUES):
+                    entry = data["finetune"].get(str(y), {}).get(best_arm)
+                    if entry and metric in entry["summary"]:
+                        xs.append(y)
+                        ys.append(entry["summary"][metric])
+                if xs:
+                    ax.plot(
+                        xs,
+                        ys,
+                        color="#7b3294" if prefix else "#2a78d6",
+                        linestyle=VS_STYLE[0.1]
+                        if prefix == ""
+                        else "--",
+                        linewidth=1.8,
+                        marker="o",
+                        markersize=4,
+                        label=f"{kind} best ({best_arm})",
+                    )
+            if row == 0:
+                ax.set_title(f"X = {x}%", color=INK, fontsize=10)
+            if col == 0:
+                ax.set_ylabel(title, color=INK2, fontsize=8)
+            if row == len(metrics) - 1:
+                ax.set_xlabel(
+                    "Finetuning data fraction Y (%)", color=INK2, fontsize=8
+                )
+                ax.set_xticks(sorted(Y_VALUES))
+    handles, labels = axes[0][0].get_legend_handles_labels()
+    fig.legend(
+        handles,
+        labels,
+        frameon=False,
+        fontsize=7,
+        labelcolor=INK2,
+        ncol=3,
+        loc="lower center",
+        bbox_to_anchor=(0.5, -0.01),
+    )
+    fig.suptitle(
+        "Finetuning test metrics vs Y: best constant-lr and cosine-lr arm per X",
+        color=INK,
+        fontsize=11,
+    )
+    fig.tight_layout(rect=(0, 0.05, 1, 0.97))
     path = os.path.join(outdir, "finetune_metrics_vs_Y.png")
     fig.savefig(path, dpi=160, facecolor=SURFACE)
     plt.close(fig)
@@ -433,7 +551,6 @@ def plot_metrics_vs_y(data, outdir):
 
 
 def plot_pretrain_curves(data, outdir):
-    # Panels: rows X, columns tau; lines v_scale.
     fig, axes = plt.subplots(
         len(X_VALUES),
         len(TAU_VALUES),
@@ -445,26 +562,31 @@ def plot_pretrain_curves(data, outdir):
             ax = axes[row][col]
             style_axes(ax)
             for vs in VS_VALUES:
-                entry = data["pretrain"].get(arm_id(x, tau, vs))
-                if not entry:
-                    continue
-                ax.plot(
-                    entry["steps"],
-                    entry["val_loss"],
-                    color=COLORS[tau],
-                    linestyle=VS_STYLE[vs],
-                    linewidth=1.8,
-                    label=f"v_scale={vs}",
-                )
+                for prefix, kind in ARM_KINDS:
+                    entry = data["pretrain"].get(
+                        arm_id(x, tau, vs, prefix)
+                    )
+                    if not entry:
+                        continue
+                    ax.plot(
+                        entry["steps"],
+                        entry["val_loss"],
+                        color=VS_COLORS[vs],
+                        linestyle=KIND_STYLE[prefix],
+                        linewidth=1.7,
+                        label=f"v_scale={vs}, {kind}",
+                    )
             if row == 0:
                 ax.set_title(f"tau = {tau}", color=INK, fontsize=10)
             if col == 0:
                 ax.set_ylabel(f"X = {x}%\nval MSE", color=INK2, fontsize=8)
             if row == len(X_VALUES) - 1:
-                ax.set_xlabel("Pretraining optimizer steps", color=INK2, fontsize=8)
-            ax.legend(frameon=False, fontsize=7, labelcolor=INK2)
+                ax.set_xlabel(
+                    "Pretraining optimizer steps", color=INK2, fontsize=8
+                )
+            ax.legend(frameon=False, fontsize=6.5, labelcolor=INK2)
     fig.suptitle(
-        "Pretraining validation MSE vs steps (18 configurations)",
+        "Pretraining validation MSE vs steps (constant vs cosine LR)",
         color=INK,
         fontsize=11,
     )
@@ -486,7 +608,9 @@ def main():
     data = collect_all()
     if not args.no_plots:
         plot_val_loss_per_y(data, args.outdir)
-        plot_metrics_vs_y(data, args.outdir)
+        for prefix, kind in ARM_KINDS:
+            plot_metrics_vs_y_for_kind(data, args.outdir, prefix, kind)
+        plot_metrics_vs_y_best(data, args.outdir)
         plot_pretrain_curves(data, args.outdir)
     results_path = os.path.join(args.outdir, "results.json")
     with open(results_path, "w") as f:

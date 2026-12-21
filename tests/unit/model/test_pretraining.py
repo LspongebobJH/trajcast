@@ -1008,6 +1008,49 @@ class TestGeometryPretrainingTrainer(unittest.TestCase):
             self.assertIn("val_loss=", log_text)
             self.assertIn("val_edge_vector=", log_text)
 
+    def test_cosine_scheduler_steps_per_optimizer_step(self):
+        graphs = make_aspirin_graphs(num_frames=2)
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            config = make_trainer_config(
+                num_epochs=1,
+                batch_size=1,
+                log_dir=os.path.join(tmp_dir, "logs"),
+                extra_training={
+                    "max_steps": 2,
+                    "eval_every_steps": 2,
+                    "log_every_steps": 0,
+                    "scheduler": ["CosineAnnealingLR"],
+                    "scheduler_settings": {
+                        "CosineAnnealingLR": {
+                            "T_max": 4,
+                            "eta_min": 1e-4,
+                        }
+                    },
+                    "chained_scheduler_hp": {
+                        "milestones": [10**9],
+                        "per_epoch": False,
+                        "monitor_lr_scheduler": False,
+                    },
+                },
+            )
+            trainer = GeometryPretrainingTrainer(config, dataset=graphs)
+            base_lr = trainer.optimizer.param_groups[0]["lr"]
+            trainer.train()
+            expected_lr = 1e-4 + (base_lr - 1e-4) * (
+                1.0 + math.cos(math.pi * 2 / 4)
+            ) / 2
+            self.assertAlmostEqual(
+                trainer.optimizer.param_groups[0]["lr"],
+                expected_lr,
+                places=5,
+            )
+            self.assertAlmostEqual(
+                trainer.eval_history[-1]["lr"], expected_lr, places=5
+            )
+            self.assertLess(
+                trainer.optimizer.param_groups[0]["lr"], base_lr
+            )
+
     def test_val_data_config_builds_validation_dataset(self):
         with tempfile.TemporaryDirectory() as tmp_dir:
             shutil.copy(

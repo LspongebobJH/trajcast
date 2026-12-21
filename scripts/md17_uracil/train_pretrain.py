@@ -110,6 +110,19 @@ def build_config(args):
         "model_save_path": os.path.join(exp_dir, "final_model.pt"),
         "metrics_save_path": os.path.join(exp_dir, "metrics.json"),
     }
+    if args.scheduler == "cosine":
+        train_dict["scheduler"] = ["CosineAnnealingLR"]
+        train_dict["scheduler_settings"] = {
+            "CosineAnnealingLR": {
+                "T_max": args.cosine_tmax,
+                "eta_min": args.cosine_eta_min,
+            }
+        }
+        train_dict["chained_scheduler_hp"] = {
+            "milestones": [10**9],
+            "per_epoch": False,
+            "monitor_lr_scheduler": False,
+        }
     return {
         "model": model_dict,
         "data": data_dict,
@@ -127,6 +140,11 @@ def main():
     parser.add_argument("--steps", type=int, default=4000)
     parser.add_argument("--batch-size", type=int, default=512)
     parser.add_argument("--lr", type=float, default=3e-3)
+    parser.add_argument(
+        "--scheduler", default="none", choices=["none", "cosine"]
+    )
+    parser.add_argument("--cosine-tmax", type=int, default=4000)
+    parser.add_argument("--cosine-eta-min", type=float, default=1e-5)
     parser.add_argument("--eval-every-steps", type=int, default=400)
     parser.add_argument("--log-every-steps", type=int, default=100)
     parser.add_argument("--val-batch-size", type=int, default=512)
@@ -157,6 +175,10 @@ def main():
         raise ValueError("tau must be non-negative.")
     if args.v_scale < 0:
         raise ValueError("v_scale must be non-negative.")
+    if args.cosine_tmax <= 0:
+        raise ValueError("cosine_tmax must be positive.")
+    if args.cosine_eta_min < 0:
+        raise ValueError("cosine_eta_min must be non-negative.")
 
     exp_dir = os.path.join(args.log_root, args.exp)
     os.makedirs(exp_dir, exist_ok=True)
@@ -170,9 +192,9 @@ def main():
         f"Experiment {args.exp}: X={args.x_percent}% "
         f"({prefix_frames(args.x_percent)} frames) tau={args.tau} "
         f"v_scale={args.v_scale} steps={args.steps} "
-        f"batch={args.batch_size} lr={args.lr} seed={args.seed} "
-        f"workers={args.num_workers} pin_memory={args.pin_memory} "
-        f"device={args.device}",
+        f"batch={args.batch_size} lr={args.lr} scheduler={args.scheduler} "
+        f"seed={args.seed} workers={args.num_workers} "
+        f"pin_memory={args.pin_memory} device={args.device}",
         flush=True,
     )
     if args.config_only:

@@ -66,3 +66,12 @@
 - **2026-12-21 21-50 HKT**: Status check: 12/18 DONE, 0 failed; X20 wave 4 at
   step ~700/4000 (best val 6.0-7.5 so far). `exp_report.md` updated with current
   status and completed pretraining metrics.
+- **2026-12-21 21-58 HKT**: User requested a cosine-LR repeat of the pretraining
+  set (fixed hyperparameters, not swept). Chosen `CosineAnnealingLR` per
+  optimizer step, `T_max=4000`, `eta_min=1e-5`, base lr 1e-2, no warmup.
+  Added `--scheduler cosine` flags to `train_pretrain.py`, unit test
+  `test_cosine_scheduler_steps_per_optimizer_step` (passed), cosine launcher
+  `launch_cosine_pretrain_sweep.sh`, and extended finetuning launcher/plots for
+  37 arms (18 constant + 18 cosine + baseline). Replying in
+  `emails/2026-12-21/add_lr_scheduler.md`; cosine sweep queued to start after
+  current sweep completes (~22:25 HKT).
