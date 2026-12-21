@@ -39,6 +39,7 @@ class AtomicGraphDataset(InMemoryDataset):
         pre_transform=None,
         pre_filter=None,
         rename=True,
+        subset_size: Optional[int] = None,
         **ase_kwargs,
     ):
         """_summary_
@@ -73,6 +74,22 @@ class AtomicGraphDataset(InMemoryDataset):
         self.data, self.slices = torch.load(
             self.processed_paths[0], weights_only=False
         )
+        self.subset_size = subset_size
+        if subset_size is not None:
+            if subset_size <= 0:
+                raise ValueError("subset_size must be positive.")
+            num_graphs = None
+            for value in self.slices.values():
+                if isinstance(value, torch.Tensor):
+                    num_graphs = len(value) - 1
+                    break
+            if num_graphs is None or subset_size > num_graphs:
+                raise ValueError(
+                    f"subset_size={subset_size} exceeds dataset size "
+                    f"{num_graphs}."
+                )
+            self._indices = torch.arange(subset_size, dtype=torch.long)
+            self._data_list = None
         self.num_nodes = sum([config.num_nodes for config in self])
 
     @property
