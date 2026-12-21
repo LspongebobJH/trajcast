@@ -93,3 +93,18 @@
   `launch_finetune_sweep.sh` (cosine-only default; `INCLUDE_CONSTANT=1`
   optional), `plot_results.py`, `task_finalized`, and `exp_report.md` registry.
   Cosine pretraining sweep launches as soon as remaining jobs finish (~22:24).
+- **2026-12-21 22-20 HKT**: User instructed to PAUSE after cosine pilots
+  `pilot_cos_lr1e-3` and `pilot_cos_lr1e-4` finish so they can inspect the
+  curves and select starting lr themselves. Added `plot_cosine_pilots.py`
+  (val total/per-signal curves + table). Cosine sweep will NOT launch until
+  user confirms lr.
+- **2026-12-21 22-22 HKT**: Both cosine pilots DONE (1500 steps, T_max=5000):
+  lr=1e-3 best val 5.9421 @1500; lr=1e-4 best val 7.0984 @1500. Uploaded the
+  recorded curves to wandb project `trajcast_pretrain` (entity mr_spongebob):
+  `pilot_cos_lr1e-3` run `pikaf6ya`
+  (https://forge.coreweave.com/wandb/mr_spongebob/trajcast_pretrain/runs/pikaf6ya),
+  `pilot_cos_lr1e-4` run `7jd32kv8`
+  (https://forge.coreweave.com/wandb/mr_spongebob/trajcast_pretrain/runs/7jd32kv8),
+  tagged `uploaded_from_local`. Local curves:
+  `figs/cosine_lr_pilots.png`, `figs/cosine_lr_pilots.txt`. PAUSED awaiting
+  user lr selection before launching cosine sweep.
