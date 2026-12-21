@@ -2,6 +2,7 @@ import math
 import os
 import tempfile
 import unittest
+from unittest import mock
 
 import ase.io
 import torch
@@ -652,6 +653,7 @@ def make_trainer_config(
     num_epochs=1,
     batch_size=2,
     model_save_path=None,
+    log_dir=None,
     extra_training=None,
 ):
     config = {
@@ -682,6 +684,8 @@ def make_trainer_config(
     }
     if model_save_path is not None:
         config["training"]["model_save_path"] = model_save_path
+    if log_dir is not None:
+        config["training"]["log_dir"] = log_dir
     if extra_training:
         config["training"].update(extra_training)
     return config
@@ -690,26 +694,37 @@ def make_trainer_config(
 class TestGeometryPretrainingTrainer(unittest.TestCase):
     def test_one_epoch_training_smoke_on_aspirin_data(self):
         graphs = make_aspirin_graphs(num_frames=2)
-        trainer = GeometryPretrainingTrainer(
-            make_trainer_config(num_epochs=1, batch_size=2),
-            dataset=graphs,
-        )
-        initial_weights = {
-            name: parameter.detach().clone()
-            for name, parameter in trainer.model.named_parameters()
-        }
-
-        history = trainer.train()
-
-        self.assertEqual(len(history), 1)
-        self.assertTrue(math.isfinite(history[0]))
-        self.assertGreaterEqual(history[0], 0.0)
-        self.assertTrue(
-            any(
-                not torch.equal(initial_weights[name], parameter)
-                for name, parameter in trainer.model.named_parameters()
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            log_dir = os.path.join(tmp_dir, "logs")
+            trainer = GeometryPretrainingTrainer(
+                make_trainer_config(
+                    num_epochs=1, batch_size=2, log_dir=log_dir
+                ),
+                dataset=graphs,
             )
-        )
+            initial_weights = {
+                name: parameter.detach().clone()
+                for name, parameter in trainer.model.named_parameters()
+            }
+
+            history = trainer.train()
+
+            self.assertEqual(len(history), 1)
+            self.assertTrue(math.isfinite(history[0]))
+            self.assertGreaterEqual(history[0], 0.0)
+            self.assertTrue(
+                any(
+                    not torch.equal(initial_weights[name], parameter)
+                    for name, parameter in trainer.model.named_parameters()
+                )
+            )
+            log_files = os.listdir(log_dir)
+            self.assertEqual(len(log_files), 1)
+            with open(
+                os.path.join(log_dir, log_files[0]), "r"
+            ) as log_file:
+                log_text = log_file.read()
+            self.assertIn("Epoch 0: train_loss=", log_text)
 
     def test_model_save_path_writes_state_dict(self):
         graphs = make_aspirin_graphs(num_frames=1)
@@ -717,7 +732,10 @@ class TestGeometryPretrainingTrainer(unittest.TestCase):
             save_path = os.path.join(tmp_dir, "nested", "model.pt")
             trainer = GeometryPretrainingTrainer(
                 make_trainer_config(
-                    num_epochs=1, batch_size=1, model_save_path=save_path
+                    num_epochs=1,
+                    batch_size=1,
+                    model_save_path=save_path,
+                    log_dir=os.path.join(tmp_dir, "logs"),
                 ),
                 dataset=graphs,
             )
@@ -734,8 +752,11 @@ class TestGeometryPretrainingTrainer(unittest.TestCase):
         graphs = make_aspirin_graphs(num_frames=1)
         with tempfile.TemporaryDirectory() as tmp_dir:
             yaml_path = os.path.join(tmp_dir, "config.yaml")
+            config = make_trainer_config(
+                log_dir=os.path.join(tmp_dir, "logs")
+            )
             with open(yaml_path, "w") as file:
-                yaml.safe_dump(make_trainer_config(), file)
+                yaml.safe_dump(config, file)
             trainer = GeometryPretrainingTrainer.build_from_yaml(
                 yaml_path, dataset=graphs
             )
@@ -745,6 +766,118 @@ class TestGeometryPretrainingTrainer(unittest.TestCase):
             GeometryPretrainingTrainer.build_from_yaml(
                 "does_not_exist.yaml", dataset=graphs
             )
+
+    def test_avg_num_neighbors_is_computed_from_dataset(self):
+        graphs = make_aspirin_graphs(num_frames=2)
+        config = make_trainer_config(log_dir=None)
+        config["model"].pop("avg_num_neighbors", None)
+        trainer = GeometryPretrainingTrainer(config, dataset=graphs)
+
+        expected = (
+            torch.tensor(
+                [graph.num_edges / graph.num_nodes for graph in graphs],
+                dtype=torch.float32,
+            )
+            .mean()
+            .item()
+        )
+        self.assertAlmostEqual(
+            trainer.config["model"]["avg_num_neighbors"], expected, places=5
+        )
+        self.assertAlmostEqual(
+            float(trainer.model.backbone.avg_num_neighbors),
+            expected,
+            places=5,
+        )
+
+    def test_seed_default_and_reproducibility(self):
+        graphs = make_aspirin_graphs(num_frames=2)
+
+        def run_once(log_dir):
+            config = make_trainer_config(log_dir=log_dir)
+            config["training"].pop("seed")
+            trainer = GeometryPretrainingTrainer(
+                config, dataset=[graph.clone() for graph in graphs]
+            )
+            history = trainer.train()
+            parameter = next(iter(trainer.model.parameters())).detach().clone()
+            return trainer.seed, history, parameter
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            seed_1, history_1, parameter_1 = run_once(
+                os.path.join(tmp_dir, "run1")
+            )
+            seed_2, history_2, parameter_2 = run_once(
+                os.path.join(tmp_dir, "run2")
+            )
+
+        self.assertEqual(seed_1, 42)
+        self.assertEqual(seed_2, 42)
+        self.assertAlmostEqual(history_1[0], history_2[0], places=6)
+        torch.testing.assert_close(parameter_1, parameter_2)
+
+    def test_amsgrad_and_lr_scheduler(self):
+        graphs = make_aspirin_graphs(num_frames=2)
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            log_dir = os.path.join(tmp_dir, "logs")
+            config = make_trainer_config(
+                num_epochs=2,
+                log_dir=log_dir,
+                extra_training={
+                    "optimizer_settings": {"lr": 0.01, "amsgrad": True},
+                    "scheduler": ["LinearLR"],
+                    "scheduler_settings": {
+                        "LinearLR": {
+                            "start_factor": 1.0,
+                            "end_factor": 0.5,
+                            "total_iters": 2,
+                        }
+                    },
+                    "chained_scheduler_hp": {
+                        "milestones": [100],
+                        "per_epoch": True,
+                        "monitor_lr_scheduler": False,
+                    },
+                },
+            )
+            trainer = GeometryPretrainingTrainer(config, dataset=graphs)
+            self.assertTrue(trainer.optimizer.param_groups[0]["amsgrad"])
+            initial_lr = trainer.optimizer.param_groups[0]["lr"]
+            history = trainer.train()
+            self.assertEqual(len(history), 2)
+            self.assertLess(
+                trainer.optimizer.param_groups[0]["lr"], initial_lr
+            )
+
+    def test_wandb_logging_when_configured(self):
+        graphs = make_aspirin_graphs(num_frames=1)
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            log_dir = os.path.join(tmp_dir, "logs")
+            trainer = GeometryPretrainingTrainer(
+                make_trainer_config(
+                    log_dir=log_dir,
+                    extra_training={
+                        "wandb_settings": {
+                            "project": "trajcast_test",
+                            "name": "unit_test",
+                            "mode": "disabled",
+                            "dir": os.path.join(tmp_dir, "wandb"),
+                        }
+                    },
+                ),
+                dataset=graphs,
+            )
+            with mock.patch("wandb.init") as mock_init, mock.patch(
+                "wandb.log"
+            ) as mock_log, mock.patch("wandb.finish") as mock_finish, mock.patch(
+                "wandb.summary", {}
+            ):
+                mock_init.return_value = mock.MagicMock()
+                trainer.train()
+            mock_init.assert_called_once()
+            mock_log.assert_called_once()
+            mock_finish.assert_called_once()
+            self.assertEqual(len(os.listdir(log_dir)), 1)
 
     def test_requires_velocities_and_valid_training_config(self):
         graph_without_velocities = AtomicGraph(
@@ -773,6 +906,14 @@ class TestGeometryPretrainingTrainer(unittest.TestCase):
                 make_trainer_config(extra_training={"optimizer": "rmsprop"}),
                 dataset=graphs,
             )
+        invalid_scheduler_trainer = GeometryPretrainingTrainer(
+            make_trainer_config(
+                extra_training={"scheduler": ["LinearLR"]}
+            ),
+            dataset=graphs,
+        )
+        with self.assertRaises(TypeError):
+            invalid_scheduler_trainer.train()
 
 
 if __name__ == "__main__":

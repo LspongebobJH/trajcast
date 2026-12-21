@@ -23,7 +23,9 @@ history = trainer.train()  # list of epoch losses
 
 `examples/pretraining/config.yaml` is a small smoke config on the repository's
 aspirin test data. Replace its `data` section with your own extxyz trajectory whose
-graphs carry a `velocities` field.
+graphs carry a `velocities` field. Training writes a timestamped log file under
+`training.log_dir` (or a `logs/` folder derived from `wandb_settings.dir`) and logs
+epoch metrics to W&B when `wandb_settings` is configured; TensorBoard is not used.
 
 ### Model-only usage
 
@@ -114,6 +116,25 @@ selects the subset.
 | `head_channels` | backbone hidden channels | output width of `MLP_n`/`MLP_e` |
 | `head_hidden_channels` | `head_channels` | hidden width of the scalar MLPs |
 | `activation` | `silu` | gated activation name |
+
+### Training configuration keys (under `training`)
+
+| Key | Default | Meaning |
+|---|---|---|
+| `seed` | `42` | seeds torch, CUDA, and numpy for reproducibility |
+| `device` | `cpu` | training device |
+| `batch_size` | `2` | mini-batch size (matches the example config for now) |
+| `num_epochs` | `1` | number of epochs |
+| `optimizer` | `adam` | `sgd`, `adam`, or `adamw` |
+| `optimizer_settings` | `{}` | passed to the optimizer (supports e.g. `lr`, `amsgrad`) |
+| `max_grad_norm` | `inf` | gradient clipping norm |
+| `scheduler` / `scheduler_settings` / `chained_scheduler_hp` | unset | same scheduler schema as `Trainer` (`LR_STRATEGIES` + `CustomChainedScheduler`); `per_epoch: true` steps once per epoch |
+| `log_dir` | `./logs` or derived from `wandb_settings.dir` | file logger directory |
+| `wandb_settings` | unset | passed to `wandb.init`; epoch loss/lr/time are logged |
+| `model_save_path` | unset | optional path for final model state dict |
+
+If `avg_num_neighbors` is omitted from the model section, the trainer computes it
+from the dataset as the mean of `num_edges / num_nodes` (same as finetuning).
 
 ### Graph fields added by the model
 

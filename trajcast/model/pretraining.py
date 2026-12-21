@@ -8,8 +8,11 @@ angles from the final node embedding ``h_i^t`` and final edge message ``m_ij^K``
 import copy
 import logging
 import os
+import time
+from datetime import datetime
 from typing import Dict, List, Optional, Sequence
 
+import numpy as np
 import torch
 import torch.nn as nn
 import yaml
@@ -36,6 +39,8 @@ from trajcast.data.pseudo_trajectory import (
     sample_pseudo_velocities,
 )
 from trajcast.model.models import EfficientTrajCastModel
+from trajcast.model.training import LR_STRATEGIES
+from trajcast.model.utils import CustomChainedScheduler
 from trajcast.utils.misc import ACTIVATION_FUNCTIONS
 
 EDGE_VECTOR_SIGNAL = "edge_vector"
@@ -358,7 +363,9 @@ class GeometryPretrainingTrainer:
     Config keys are ``model`` (backbone keys plus a ``pretraining`` dict), ``data``
     (``AtomicGraphDataset`` kwargs), and ``training`` with ``seed``, ``device``,
     ``batch_size``, ``num_epochs``, ``optimizer``, ``optimizer_settings``,
-    ``max_grad_norm``, and optional ``model_save_path``.
+    ``max_grad_norm``, optional ``scheduler``/``scheduler_settings``/
+    ``chained_scheduler_hp``, ``log_dir``, ``wandb_settings``, and
+    ``model_save_path``.
     """
 
     _allowed_train_attrs = {
@@ -369,6 +376,11 @@ class GeometryPretrainingTrainer:
         "optimizer",
         "optimizer_settings",
         "max_grad_norm",
+        "scheduler",
+        "scheduler_settings",
+        "chained_scheduler_hp",
+        "log_dir",
+        "wandb_settings",
         "model_save_path",
     }
 
@@ -380,8 +392,9 @@ class GeometryPretrainingTrainer:
             raise ValueError(
                 f"Training keys not allowed: {sorted(unknown_keys)}."
             )
+        self.train_config = train_config
 
-        model_config = dict(config["model"])
+        model_config = self.config["model"]
         pretraining_config = dict(model_config.get("pretraining", {}))
 
         precision = model_config.get("precision", 32)
@@ -395,9 +408,10 @@ class GeometryPretrainingTrainer:
         torch.manual_seed(self.seed)
         if torch.cuda.is_available():
             torch.cuda.manual_seed(self.seed)
+        np.random.seed(self.seed)
 
         self.device = torch.device(train_config.get("device", "cpu"))
-        self.batch_size = int(train_config.get("batch_size", 1))
+        self.batch_size = int(train_config.get("batch_size", 2))
         self.num_epochs = int(train_config.get("num_epochs", 1))
         if self.batch_size <= 0 or self.num_epochs < 0:
             raise ValueError("batch_size must be positive and num_epochs >= 0.")
@@ -412,6 +426,16 @@ class GeometryPretrainingTrainer:
         if VELOCITIES_KEY not in first_graph.to_dict():
             raise KeyError(
                 "Pretraining graphs must contain a 'velocities' field."
+            )
+
+        if not model_config.get("avg_num_neighbors"):
+            model_config["avg_num_neighbors"] = (
+                torch.tensor(
+                    [data.num_edges / data.num_nodes for data in self.dataset],
+                    dtype=torch.float32,
+                )
+                .mean()
+                .item()
             )
 
         self.model = GeometryPretrainingModel(config=model_config).to(
@@ -439,7 +463,12 @@ class GeometryPretrainingTrainer:
         self.max_grad_norm = float(
             train_config.get("max_grad_norm", float("inf"))
         )
+        self.log_dir = train_config.get("log_dir")
+        self.wandb_settings = train_config.get("wandb_settings")
         self.model_save_path = train_config.get("model_save_path")
+        self.wandb_run = None
+        self.log_file_handler = None
+        self.log_file_path = None
         self.history: List[float] = []
 
     @classmethod
@@ -452,7 +481,75 @@ class GeometryPretrainingTrainer:
             config = yaml.load(file, Loader=yaml.FullLoader)
         return cls(config=config, *args, **kwargs)
 
-    def _train_epoch(self, data_loader: DataLoader) -> float:
+    def create_logger(self, directory: Optional[str] = None) -> str:
+        """Attach a timestamped file handler to the root logger."""
+        logger = logging.getLogger()
+        logger.setLevel(logging.INFO)
+        formatter = logging.Formatter(
+            "%(asctime)s.%(msecs)03d %(levelname)s: %(message)s",
+            datefmt="%Y-%m-%d %H:%M:%S",
+        )
+        directory = directory or os.path.join(os.getcwd(), "logs")
+        os.makedirs(name=directory, exist_ok=True)
+        path = os.path.join(
+            directory, f"log_{str(int(datetime.timestamp(datetime.now())))}.txt"
+        )
+        file_handler = logging.FileHandler(path)
+        file_handler.setFormatter(formatter)
+        logger.addHandler(file_handler)
+        self.log_file_handler = file_handler
+        self.log_file_path = path
+        return path
+
+    def _build_scheduler(self, data_loader: DataLoader):
+        scheduler = self.train_config.get("scheduler")
+        if not scheduler:
+            return None, True
+        scheduler_settings = self.train_config.get("scheduler_settings")
+        chained_scheduler_hp = self.train_config.get("chained_scheduler_hp")
+        scheduler_list = [scheduler] if isinstance(scheduler, str) else list(scheduler)
+        if scheduler_settings:
+            if not set(scheduler_list).issubset(set(scheduler_settings.keys())):
+                raise KeyError(
+                    "The keys in scheduler_settings should correspond to the declared schedulers."
+                )
+        else:
+            raise TypeError(
+                "Scheduler attribute is present but scheduler_settings is absent."
+            )
+        if not chained_scheduler_hp:
+            raise KeyError(
+                "chained_scheduler_hp is not specified. Please specify it."
+            )
+        milestones = list(chained_scheduler_hp["milestones"])
+        per_epoch = chained_scheduler_hp.get("per_epoch", True)
+        monitor_lr_scheduler = chained_scheduler_hp.get(
+            "monitor_lr_scheduler", False
+        )
+        schedulers = [
+            LR_STRATEGIES[sched](
+                self.optimizer, **scheduler_settings.get(sched, {})
+            )
+            for sched in scheduler_list
+        ]
+        total_steps = 1 if per_epoch else len(data_loader)
+        lr_scheduler = CustomChainedScheduler(
+            per_epoch,
+            schedulers,
+            milestones,
+            self.num_epochs,
+            total_steps,
+            monitor_lr_scheduler,
+            scheduler_list,
+        )
+        return lr_scheduler, per_epoch
+
+    def _train_epoch(
+        self,
+        data_loader: DataLoader,
+        lr_scheduler=None,
+        per_epoch: bool = True,
+    ) -> float:
         self.model.train()
         running_loss = 0.0
         num_batches = 0
@@ -467,6 +564,8 @@ class GeometryPretrainingTrainer:
                     self.model.parameters(), max_norm=self.max_grad_norm
                 )
             self.optimizer.step()
+            if lr_scheduler is not None and not per_epoch:
+                lr_scheduler.step(float(loss.detach()))
             running_loss += float(loss.detach())
             num_batches += 1
         return running_loss / max(num_batches, 1)
@@ -475,19 +574,96 @@ class GeometryPretrainingTrainer:
         data_loader = DataLoader(
             self.dataset, batch_size=self.batch_size, shuffle=True
         )
-        self.history = []
-        for epoch in range(self.num_epochs):
-            epoch_loss = self._train_epoch(data_loader)
-            self.history.append(epoch_loss)
+        lr_scheduler, per_epoch = self._build_scheduler(data_loader)
+
+        log_dir = self.log_dir
+        if log_dir is None:
+            wandb_dir = (self.wandb_settings or {}).get("dir")
+            if wandb_dir:
+                log_dir = os.path.join(os.path.dirname(wandb_dir), "logs")
+            else:
+                log_dir = os.path.join(os.getcwd(), "logs")
+        self.create_logger(directory=log_dir)
+        logging.info("You are using TrajCast geometry pretraining.")
+        logging.info(f"Using {len(self.dataset)} configurations for training.")
+        data_config = self.config.get("data")
+        if data_config:
             logging.info(
-                "Pretraining epoch %d/%d: loss=%.6f",
-                epoch,
-                self.num_epochs,
-                epoch_loss,
+                f"Training files are stored under root: {data_config.get('root')} "
+                f"with the filenames: {data_config.get('files')}."
             )
+        logging.info(f"Model config: {self.model.config}")
+        logging.info(f"Precision {torch.get_default_dtype()}")
+        logging.info(f"Training parameters: {self.train_config}")
+        n_params = int(
+            sum(np.prod(param.shape) for param in self.model.parameters())
+        )
+        logging.info(f"Number of model parameters: {n_params}")
+
+        self.wandb_run = None
+        if self.wandb_settings:
+            import wandb
+
+            wandb_kwargs = dict(self.wandb_settings)
+            wandb_kwargs.setdefault("config", self.config)
+            self.wandb_run = wandb.init(**wandb_kwargs)
+
+        train_start = time.time()
+        self.history = []
+        logging.info("Started training.")
+        for epoch in range(self.num_epochs):
+            epoch_start = time.time()
+            epoch_loss = self._train_epoch(
+                data_loader, lr_scheduler=lr_scheduler, per_epoch=per_epoch
+            )
+            if lr_scheduler is not None:
+                lr_rate = lr_scheduler.return_lr(self.optimizer)
+            else:
+                lr_rate = self.optimizer.param_groups[0]["lr"]
+            if lr_scheduler is not None and per_epoch:
+                lr_scheduler.step(epoch_loss)
+            epoch_time = time.time() - epoch_start
+            self.history.append(epoch_loss)
+
+            logging.info(
+                "Epoch %d: train_loss=%.6f; lr=%.6g; time=%.2fs.",
+                epoch,
+                epoch_loss,
+                lr_rate,
+                epoch_time,
+            )
+            if self.wandb_run is not None:
+                import wandb
+
+                wandb.log(
+                    {
+                        "train/loss": float(epoch_loss),
+                        "lr": float(lr_rate),
+                        "epoch_time_s": epoch_time,
+                        "epoch": epoch,
+                    },
+                    step=epoch,
+                )
+
         if self.model_save_path:
             directory = os.path.dirname(self.model_save_path)
             if directory:
                 os.makedirs(directory, exist_ok=True)
             torch.save(self.model.state_dict(), self.model_save_path)
+            logging.info("Final model saved to %s.", self.model_save_path)
+        logging.info("Training done.")
+
+        if self.wandb_run is not None:
+            import wandb
+
+            wandb.summary["num_parameters"] = n_params
+            wandb.summary["training_time_s"] = time.time() - train_start
+            if self.model_save_path:
+                wandb.summary["final_model_path"] = self.model_save_path
+            wandb.finish()
+            self.wandb_run = None
+        if self.log_file_handler is not None:
+            logging.getLogger().removeHandler(self.log_file_handler)
+            self.log_file_handler.close()
+            self.log_file_handler = None
         return self.history

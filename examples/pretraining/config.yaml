@@ -8,7 +8,6 @@ model:
   max_rotation_order: 2
   num_hidden_channels: 64
   num_mp_layers: 5
-  avg_num_neighbors: 10.0
   edge_mlp_kwargs:
     n_neurons:
     - 64
@@ -60,4 +59,24 @@ training:
   optimizer: adam
   optimizer_settings:
     lr: 0.001
+    amsgrad: true
   max_grad_norm: 1.0
+  scheduler:
+  - ReduceLROnPlateau
+  scheduler_settings:
+    ReduceLROnPlateau:
+      factor: 0.5
+      patience: 200
+      min_lr: 1.0e-06
+  chained_scheduler_hp:
+    milestones:
+    - 1000000000
+    per_epoch: true
+    monitor_lr_scheduler: false
+  log_dir: logs/trajcast_pretrain/aspirin_example/logs
+  wandb_settings:
+    project: trajcast_pretrain
+    entity: mr_spongebob
+    name: aspirin_example
+    dir: logs/trajcast_pretrain/aspirin_example/wandb
+    mode: online
