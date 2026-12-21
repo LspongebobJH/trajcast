@@ -35,3 +35,34 @@
 - **2026-12-21 20-39 HKT**: 1200-step lr pilots done: lr 1e-2 val MSE 1.4365 at
   step 1200 vs 5.8579 for lr 3e-3; selected pretraining batch 512, lr 1e-2,
   workers 8, pin_memory, 4000 steps. Launching the 18-config pretraining sweep.
+- **2026-12-21 20-39 HKT**: Pretraining sweep launched (18 configs, 4 GPU
+  workers): first four jobs `PT_X100_tau0_vs0p1`, `PT_X100_tau0_vs0p5`,
+  `PT_X100_tau1_vs0p1`, `PT_X100_tau1_vs0p5` started on GPUs 0-3.
+- **2026-12-21 20-44 HKT**: First four pretraining jobs running at ~0.34 s/step
+  (step 800; GPUs 97-100% util, 27 GB each); wandb online runs created under
+  project `trajcast_pretrain`; val MSE step 800: tau0/vs0.1 4.61, tau0/vs0.5
+  5.92, tau1/vs0.1 5.37, tau1/vs0.5 2.66. ETA ~21:02 for first wave.
+- **2026-12-21 20-50 HKT**: `PT_X100_tau1_vs0p5` had a training-loss spike at
+  step ~1650 (logged running train loss 8110 at step 1700/1800) after best val
+  0.664 at step 1600; its best backbone is saved from step 1600. Other three
+  X=100 runs healthy (val 0.77-1.08 at step 1600). Waiting for step 2000 val
+  check; will record failure/email if it does not recover.
+- **2026-12-21 21-04 HKT**: First wave of 4 pretraining runs DONE at 21:01
+  (`PT_X100_tau{0,1}_vs{0.1,0.5}`), all best backbones finite. Best val MSE at
+  4000 steps: tau0/vs0.1 0.518, tau0/vs0.5 0.489, tau1/vs0.1 0.532, tau1/vs0.5
+  0.464. Occasional huge training-batch losses occurred in v_scale=0.5 runs but
+  validation stayed finite and improved. Wave 2 started 21:01:
+  `PT_X100_tau2_vs0.1`, `PT_X100_tau2_vs0.5`, `PT_X60_tau0_vs0.1`,
+  `PT_X60_tau0_vs0.5`.
+- **2026-12-21 21-24 HKT**: Wave 2 DONE at 21:23-24; best val MSE: X100 tau2
+  vs0.1 0.490 (step 3600), X100 tau2 vs0.5 0.464 (4000), X60 tau0 vs0.1 0.518
+  (4000), X60 tau0 vs0.5 0.537 (3600). Wave 3 started: `PT_X60_tau1_*`,
+  `PT_X60_tau2_*`; 6 jobs remain queued.
+- **2026-12-21 21-45 HKT**: Wave 3 DONE at 21:45 (`PT_X60_tau1_*`,
+  `PT_X60_tau2_*`): best val MSE 0.4706, 0.4950, 0.6348, 0.5010. Final best
+  values for waves 1-2 updated in `exp_report.md` (e.g., X100 tau0 vs0.1 0.4922,
+  tau0 vs0.5 0.4510, tau1 vs0.1 0.4997, tau1 vs0.5 0.4448). Wave 4 started
+  21:45: `PT_X20_tau0_*`, `PT_X20_tau1_*`; 2 X20 tau2 jobs queued.
+- **2026-12-21 21-50 HKT**: Status check: 12/18 DONE, 0 failed; X20 wave 4 at
+  step ~700/4000 (best val 6.0-7.5 so far). `exp_report.md` updated with current
+  status and completed pretraining metrics.

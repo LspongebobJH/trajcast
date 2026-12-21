@@ -6,10 +6,13 @@ TrajCast on MD17 uracil, followed by conditional-generation finetuning.
 
 ## Current status
 
-- 2026-12-21 18-58 HKT: implementation complete (dataset subset, pretrained
-  checkpoint loader, trainer extensions, pretraining/finetuning drivers, smoke
-  E2E passed). Running focused/regression unit tests; Phase A GPU-utilization
-  benchmark started.
+- **2026-12-21 21-50 HKT**: implementation + tests complete; Phase A selected
+  pretraining setting batch 512 / lr 1e-2 / workers 8 / pinned memory (96.2%
+  mean GPU util). Pretraining sweep: **12/18 runs DONE** (all X=100 and X=60
+  configs; best val MSE 0.445–0.635); wave 4 (X20 tau0/tau1, 4 jobs) running,
+  wave 5 (X20 tau2, 2 jobs) queued. Finetuning sweep not started yet. No failed
+  pretraining runs; occasional huge training-batch losses were observed in
+  several runs while validation stayed finite and best checkpoints improved.
 
 ## Plan
 
@@ -74,26 +77,29 @@ TrajCast on MD17 uracil, followed by conditional-generation finetuning.
 
 ### Pretraining grid (18 configurations)
 
-| arm | X | frames | tau | v_scale | exp name | status |
+Status column: best validation total MSE at the best-checkpoint step (val batch
+512, eval every 400 steps, 4000 steps).
+
+| arm | X | frames | tau | v_scale | exp name | status / best val MSE |
 |---|---|---|---|---|---|---|
-| X100_tau0_vs0.1 | 100 | 8026 | 0 | 0.1 | `PT_X100_tau0_vs0.1` | queued |
-| X100_tau0_vs0.5 | 100 | 8026 | 0 | 0.5 | `PT_X100_tau0_vs0.5` | queued |
-| X100_tau1_vs0.1 | 100 | 8026 | 1 | 0.1 | `PT_X100_tau1_vs0.1` | queued |
-| X100_tau1_vs0.5 | 100 | 8026 | 1 | 0.5 | `PT_X100_tau1_vs0.5` | queued |
-| X100_tau2_vs0.1 | 100 | 8026 | 2 | 0.1 | `PT_X100_tau2_vs0.1` | queued |
-| X100_tau2_vs0.5 | 100 | 8026 | 2 | 0.5 | `PT_X100_tau2_vs0.5` | queued |
-| X60_tau0_vs0.1 | 60 | 4816 | 0 | 0.1 | `PT_X60_tau0_vs0.1` | queued |
-| X60_tau0_vs0.5 | 60 | 4816 | 0 | 0.5 | `PT_X60_tau0_vs0.5` | queued |
-| X60_tau1_vs0.1 | 60 | 4816 | 1 | 0.1 | `PT_X60_tau1_vs0.1` | queued |
-| X60_tau1_vs0.5 | 60 | 4816 | 1 | 0.5 | `PT_X60_tau1_vs0.5` | queued |
-| X60_tau2_vs0.1 | 60 | 4816 | 2 | 0.1 | `PT_X60_tau2_vs0.1` | queued |
-| X60_tau2_vs0.5 | 60 | 4816 | 2 | 0.5 | `PT_X60_tau2_vs0.5` | queued |
-| X20_tau0_vs0.1 | 20 | 1605 | 0 | 0.1 | `PT_X20_tau0_vs0.1` | queued |
-| X20_tau0_vs0.5 | 20 | 1605 | 0 | 0.5 | `PT_X20_tau0_vs0.5` | queued |
-| X20_tau1_vs0.1 | 20 | 1605 | 1 | 0.1 | `PT_X20_tau1_vs0.1` | queued |
-| X20_tau1_vs0.5 | 20 | 1605 | 1 | 0.5 | `PT_X20_tau1_vs0.5` | queued |
-| X20_tau2_vs0.1 | 20 | 1605 | 2 | 0.1 | `PT_X20_tau2_vs0.1` | queued |
-| X20_tau2_vs0.5 | 20 | 1605 | 2 | 0.5 | `PT_X20_tau2_vs0.5` | queued |
+| X100_tau0_vs0.1 | 100 | 8026 | 0 | 0.1 | `PT_X100_tau0_vs0.1` | DONE 21:01, 0.4922 @4000 |
+| X100_tau0_vs0.5 | 100 | 8026 | 0 | 0.5 | `PT_X100_tau0_vs0.5` | DONE 21:01, 0.4510 @4000 |
+| X100_tau1_vs0.1 | 100 | 8026 | 1 | 0.1 | `PT_X100_tau1_vs0.1` | DONE 21:01, 0.4997 @4000 |
+| X100_tau1_vs0.5 | 100 | 8026 | 1 | 0.5 | `PT_X100_tau1_vs0.5` | DONE 21:01, 0.4448 @4000 |
+| X100_tau2_vs0.1 | 100 | 8026 | 2 | 0.1 | `PT_X100_tau2_vs0.1` | DONE 21:24, 0.4900 @3600 |
+| X100_tau2_vs0.5 | 100 | 8026 | 2 | 0.5 | `PT_X100_tau2_vs0.5` | DONE 21:24, 0.4642 @4000 |
+| X60_tau0_vs0.1 | 60 | 4816 | 0 | 0.1 | `PT_X60_tau0_vs0.1` | DONE 21:23, 0.5182 @4000 |
+| X60_tau0_vs0.5 | 60 | 4816 | 0 | 0.5 | `PT_X60_tau0_vs0.5` | DONE 21:23, 0.5366 @3600 |
+| X60_tau1_vs0.1 | 60 | 4816 | 1 | 0.1 | `PT_X60_tau1_vs0.1` | DONE 21:45, 0.4706 @4000 |
+| X60_tau1_vs0.5 | 60 | 4816 | 1 | 0.5 | `PT_X60_tau1_vs0.5` | DONE 21:45, 0.4950 @4000 |
+| X60_tau2_vs0.1 | 60 | 4816 | 2 | 0.1 | `PT_X60_tau2_vs0.1` | DONE 21:45, 0.6348 @3200 |
+| X60_tau2_vs0.5 | 60 | 4816 | 2 | 0.5 | `PT_X60_tau2_vs0.5` | DONE 21:45, 0.5010 @3200 |
+| X20_tau0_vs0.1 | 20 | 1605 | 0 | 0.1 | `PT_X20_tau0_vs0.1` | running (wave 4, started 21:45) |
+| X20_tau0_vs0.5 | 20 | 1605 | 0 | 0.5 | `PT_X20_tau0_vs0.5` | running (wave 4, started 21:45) |
+| X20_tau1_vs0.1 | 20 | 1605 | 1 | 0.1 | `PT_X20_tau1_vs0.1` | running (wave 4, started 21:45) |
+| X20_tau1_vs0.5 | 20 | 1605 | 1 | 0.5 | `PT_X20_tau1_vs0.5` | running (wave 4, started 21:45) |
+| X20_tau2_vs0.1 | 20 | 1605 | 2 | 0.1 | `PT_X20_tau2_vs0.1` | queued (wave 5) |
+| X20_tau2_vs0.5 | 20 | 1605 | 2 | 0.5 | `PT_X20_tau2_vs0.5` | queued (wave 5) |
 
 ### Finetuning run matrix
 
