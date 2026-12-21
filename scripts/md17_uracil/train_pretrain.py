@@ -94,6 +94,8 @@ def build_config(args):
         "optimizer": "adam",
         "optimizer_settings": {"lr": args.lr, "amsgrad": True},
         "max_grad_norm": args.max_grad_norm,
+        "num_workers": args.num_workers,
+        "pin_memory": args.pin_memory,
         "log_dir": os.path.join(exp_dir, "logs"),
         "wandb_settings": {
             "project": args.wandb_project,
@@ -128,6 +130,12 @@ def main():
     parser.add_argument("--eval-every-steps", type=int, default=400)
     parser.add_argument("--log-every-steps", type=int, default=100)
     parser.add_argument("--val-batch-size", type=int, default=512)
+    parser.add_argument("--num-workers", type=int, default=8)
+    parser.add_argument(
+        "--pin-memory",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+    )
     parser.add_argument("--max-grad-norm", type=float, default=1.0)
     parser.add_argument("--seed", type=int, default=100)
     parser.add_argument("--device", default="cuda:0")
@@ -163,6 +171,7 @@ def main():
         f"({prefix_frames(args.x_percent)} frames) tau={args.tau} "
         f"v_scale={args.v_scale} steps={args.steps} "
         f"batch={args.batch_size} lr={args.lr} seed={args.seed} "
+        f"workers={args.num_workers} pin_memory={args.pin_memory} "
         f"device={args.device}",
         flush=True,
     )

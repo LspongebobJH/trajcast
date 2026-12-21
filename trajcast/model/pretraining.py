@@ -389,6 +389,8 @@ class GeometryPretrainingTrainer:
         "log_every_steps",
         "best_backbone_save_path",
         "metrics_save_path",
+        "num_workers",
+        "pin_memory",
     }
 
     def __init__(self, config: Dict, dataset=None, val_dataset=None) -> None:
@@ -513,6 +515,10 @@ class GeometryPretrainingTrainer:
             "best_backbone_save_path"
         )
         self.metrics_save_path = train_config.get("metrics_save_path")
+        self.num_workers = int(train_config.get("num_workers", 0))
+        if self.num_workers < 0:
+            raise ValueError("num_workers must be non-negative.")
+        self.pin_memory = bool(train_config.get("pin_memory", False))
         self.best_val_loss = float("inf")
         self.eval_history: List[Dict] = []
         self.wandb_run = None
@@ -604,7 +610,9 @@ class GeometryPretrainingTrainer:
         signal_sums = {signal: 0.0 for signal in self.model.signals}
         num_batches = 0
         for data_batch in data_loader:
-            data_batch = data_batch.to(self.device)
+            data_batch = data_batch.to(
+                self.device, non_blocking=self.pin_memory
+            )
             self.optimizer.zero_grad()
             data_batch = self.model(data_batch)
             loss = self.loss_function(data_batch)
@@ -637,7 +645,9 @@ class GeometryPretrainingTrainer:
         signal_sums = {signal: 0.0 for signal in self.model.signals}
         with torch.no_grad():
             for data_batch in val_loader:
-                data_batch = data_batch.to(self.device)
+                data_batch = data_batch.to(
+                    self.device, non_blocking=self.pin_memory
+                )
                 data_batch = self.model(data_batch)
                 loss = self.loss_function(data_batch)
                 weight = int(data_batch.num_graphs)
@@ -785,7 +795,9 @@ class GeometryPretrainingTrainer:
         self.model.train()
         while steps_done < self.max_steps:
             for data_batch in data_loader:
-                data_batch = data_batch.to(self.device)
+                data_batch = data_batch.to(
+                    self.device, non_blocking=self.pin_memory
+                )
                 self.optimizer.zero_grad()
                 data_batch = self.model(data_batch)
                 loss = self.loss_function(data_batch)
@@ -944,7 +956,12 @@ class GeometryPretrainingTrainer:
 
     def train(self) -> List[float]:
         data_loader = DataLoader(
-            self.dataset, batch_size=self.batch_size, shuffle=True
+            self.dataset,
+            batch_size=self.batch_size,
+            shuffle=True,
+            num_workers=self.num_workers,
+            pin_memory=self.pin_memory,
+            persistent_workers=self.num_workers > 0,
         )
         val_loader = None
         if self.val_dataset is not None:
@@ -952,6 +969,7 @@ class GeometryPretrainingTrainer:
                 self.val_dataset,
                 batch_size=self.val_batch_size,
                 shuffle=False,
+                pin_memory=self.pin_memory,
             )
         lr_scheduler, per_epoch = self._build_scheduler(data_loader)
 

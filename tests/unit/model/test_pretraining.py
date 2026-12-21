@@ -930,6 +930,19 @@ class TestGeometryPretrainingTrainer(unittest.TestCase):
                 make_trainer_config(extra_training={"val_batch_size": 0}),
                 dataset=graphs,
             )
+        with self.assertRaises(ValueError):
+            GeometryPretrainingTrainer(
+                make_trainer_config(extra_training={"num_workers": -1}),
+                dataset=graphs,
+            )
+        loader_trainer = GeometryPretrainingTrainer(
+            make_trainer_config(
+                extra_training={"num_workers": 2, "pin_memory": True}
+            ),
+            dataset=graphs,
+        )
+        self.assertEqual(loader_trainer.num_workers, 2)
+        self.assertTrue(loader_trainer.pin_memory)
 
     def test_max_steps_validation_best_backbone_and_metrics(self):
         graphs = make_aspirin_graphs(num_frames=2)

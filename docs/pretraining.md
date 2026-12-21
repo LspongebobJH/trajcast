@@ -54,6 +54,16 @@ backbone = EfficientTrajCastModel(config=model_config)
 backbone.load_state_dict(model.backbone_state_dict())
 ```
 
+For the finetuning `Trainer`, add `pretrained_ckpt: path/to/best_backbone.pt`
+under the `training` config. `load_pretrained_backbone`
+(`trajcast/model/checkpoint.py`) accepts a stripped backbone state dict or a full
+`GeometryPretrainingModel` state dict (head keys ignored) and keeps the
+finetuning model's recomputed `rms_targets`, `mean_targets`, `avg_num_neighbors`
+and `_conservation.*` buffers.
+
+`AtomicGraphDataset(..., subset_size=N)` keeps only the first `N` graphs of a
+processed dataset (used for X% pretraining trajectory and Y% finetuning subsets).
+
 </details>
 
 <details>
@@ -132,6 +142,17 @@ selects the subset.
 | `log_dir` | `./logs` or derived from `wandb_settings.dir` | file logger directory |
 | `wandb_settings` | unset | passed to `wandb.init`; epoch loss/lr/time are logged |
 | `model_save_path` | unset | optional path for final model state dict |
+| `val_batch_size` | `batch_size` | validation loader batch size |
+| `max_steps` | unset | if set, train for this many optimizer steps instead of epochs |
+| `eval_every_steps` | `0` (one epoch) | validation interval in steps for `max_steps` mode |
+| `log_every_steps` | `0` | logging/wandb interval in steps for `max_steps` mode |
+| `best_backbone_save_path` | unset | save `backbone_state_dict()` on best val loss |
+| `metrics_save_path` | unset | write eval history/metrics JSON at the end |
+| `num_workers` | `0` | training DataLoader workers (`persistent_workers` when > 0) |
+| `pin_memory` | `false` | pin DataLoader memory and use non-blocking device transfer |
+
+A top-level `val_data` dict (same keys as `data`) builds the optional validation
+dataset; per-signal train/val MSEs are logged alongside the weighted total loss.
 
 If `avg_num_neighbors` is omitted from the model section, the trainer computes it
 from the dataset as the mean of `num_edges / num_nodes` (same as finetuning).
