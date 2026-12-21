@@ -6,6 +6,10 @@ TrajCast on MD17 uracil, followed by conditional-generation finetuning.
 
 ## Current status
 
+- **2026-12-22 05-22 HKT**: Y=80 finetuning COMPLETE: 57 new runs DONE
+  (0 failed, 0 NaN/exploded). Best arm `cos_X60_tau0_vs0p5` ADE 0.05732±0.00279 /
+  FDE 0.08985±0.00552; baseline ADE 0.07037 /
+  FDE 0.10582. Y=60 sweep started 05:20 HKT (57 new runs).
 - **2026-12-22 03-12 HKT**: Y=100 finetuning COMPLETE: 54 new runs +
   3 reused baseline = 57 runs DONE, 0 failed, 0 NaN/exploded. Best arm
   `cos_X100_tau2_vs0p5` ADE 0.05381±0.00062 / FDE 0.08267±0.00123 (baseline
@@ -49,7 +53,7 @@ TrajCast on MD17 uracil, followed by conditional-generation finetuning.
 
 ## Experiment registry (finished / running / to do)
 
-Updated 2026-12-22 03-12 HKT.
+Updated 2026-12-22 05-22 HKT.
 
 ### Benchmarks, pilots and smoke runs
 
@@ -130,7 +134,7 @@ Fixed: CosineAnnealingLR per optimizer step, T_max=5000, eta_min=1e-5, base lr=1
 | `R2_bs128_lr3e-3_s101` | base | 100 | 101 | DONE (reused) | 0.0614 | 0.0920 | existing reproduction run |
 | `R2_bs128_lr3e-3_s102` | base | 100 | 102 | DONE (reused) | 0.0602 | 0.0912 | existing reproduction run |
 
-### Finetuning — planned/running runs (282 new; one Y at a time; Y=100 done, Y=80 running)
+### Finetuning — planned/running runs (282 new; one Y at a time; Y=100 & Y=80 done, Y=60 running)
 
 Immediate sweep uses 19 arms (18 cosine-lr pretrained + baseline) x 3 seeds per Y; baseline Y=100 seeds reuse the finished runs above. `--pretrained-ckpt` column gives the best-backbone path for pretrained arms (none for baseline).
 
@@ -162,25 +166,25 @@ Immediate sweep uses 19 arms (18 cosine-lr pretrained + baseline) x 3 seeds per 
 
 | arm | pretrained checkpoint | exp names (seeds 100,101,102) | status |
 |---|---|---|---|
-| base | - | `ft_base_Y80_s100/101/102` | PLANNED |
-| cos_X100_tau0_vs0p1 | `logs/trajcast_pretrain/PT_cos_X100_tau0_vs0p1/best_backbone.pt` | `ft_cos_X100_tau0_vs0p1_Y80_s100/101/102` | PLANNED |
-| cos_X100_tau0_vs0p5 | `logs/trajcast_pretrain/PT_cos_X100_tau0_vs0p5/best_backbone.pt` | `ft_cos_X100_tau0_vs0p5_Y80_s100/101/102` | PLANNED |
-| cos_X100_tau1_vs0p1 | `logs/trajcast_pretrain/PT_cos_X100_tau1_vs0p1/best_backbone.pt` | `ft_cos_X100_tau1_vs0p1_Y80_s100/101/102` | PLANNED |
-| cos_X100_tau1_vs0p5 | `logs/trajcast_pretrain/PT_cos_X100_tau1_vs0p5/best_backbone.pt` | `ft_cos_X100_tau1_vs0p5_Y80_s100/101/102` | PLANNED |
-| cos_X100_tau2_vs0p1 | `logs/trajcast_pretrain/PT_cos_X100_tau2_vs0p1/best_backbone.pt` | `ft_cos_X100_tau2_vs0p1_Y80_s100/101/102` | PLANNED |
-| cos_X100_tau2_vs0p5 | `logs/trajcast_pretrain/PT_cos_X100_tau2_vs0p5/best_backbone.pt` | `ft_cos_X100_tau2_vs0p5_Y80_s100/101/102` | PLANNED |
-| cos_X60_tau0_vs0p1 | `logs/trajcast_pretrain/PT_cos_X60_tau0_vs0p1/best_backbone.pt` | `ft_cos_X60_tau0_vs0p1_Y80_s100/101/102` | PLANNED |
-| cos_X60_tau0_vs0p5 | `logs/trajcast_pretrain/PT_cos_X60_tau0_vs0p5/best_backbone.pt` | `ft_cos_X60_tau0_vs0p5_Y80_s100/101/102` | PLANNED |
-| cos_X60_tau1_vs0p1 | `logs/trajcast_pretrain/PT_cos_X60_tau1_vs0p1/best_backbone.pt` | `ft_cos_X60_tau1_vs0p1_Y80_s100/101/102` | PLANNED |
-| cos_X60_tau1_vs0p5 | `logs/trajcast_pretrain/PT_cos_X60_tau1_vs0p5/best_backbone.pt` | `ft_cos_X60_tau1_vs0p5_Y80_s100/101/102` | PLANNED |
-| cos_X60_tau2_vs0p1 | `logs/trajcast_pretrain/PT_cos_X60_tau2_vs0p1/best_backbone.pt` | `ft_cos_X60_tau2_vs0p1_Y80_s100/101/102` | PLANNED |
-| cos_X60_tau2_vs0p5 | `logs/trajcast_pretrain/PT_cos_X60_tau2_vs0p5/best_backbone.pt` | `ft_cos_X60_tau2_vs0p5_Y80_s100/101/102` | PLANNED |
-| cos_X20_tau0_vs0p1 | `logs/trajcast_pretrain/PT_cos_X20_tau0_vs0p1/best_backbone.pt` | `ft_cos_X20_tau0_vs0p1_Y80_s100/101/102` | PLANNED |
-| cos_X20_tau0_vs0p5 | `logs/trajcast_pretrain/PT_cos_X20_tau0_vs0p5/best_backbone.pt` | `ft_cos_X20_tau0_vs0p5_Y80_s100/101/102` | PLANNED |
-| cos_X20_tau1_vs0p1 | `logs/trajcast_pretrain/PT_cos_X20_tau1_vs0p1/best_backbone.pt` | `ft_cos_X20_tau1_vs0p1_Y80_s100/101/102` | PLANNED |
-| cos_X20_tau1_vs0p5 | `logs/trajcast_pretrain/PT_cos_X20_tau1_vs0p5/best_backbone.pt` | `ft_cos_X20_tau1_vs0p5_Y80_s100/101/102` | PLANNED |
-| cos_X20_tau2_vs0p1 | `logs/trajcast_pretrain/PT_cos_X20_tau2_vs0p1/best_backbone.pt` | `ft_cos_X20_tau2_vs0p1_Y80_s100/101/102` | PLANNED |
-| cos_X20_tau2_vs0p5 | `logs/trajcast_pretrain/PT_cos_X20_tau2_vs0p5/best_backbone.pt` | `ft_cos_X20_tau2_vs0p5_Y80_s100/101/102` | PLANNED |
+| base | - | `ft_base_Y80_s100/101/102` | DONE |
+| cos_X100_tau0_vs0p1 | `logs/trajcast_pretrain/PT_cos_X100_tau0_vs0p1/best_backbone.pt` | `ft_cos_X100_tau0_vs0p1_Y80_s100/101/102` | DONE |
+| cos_X100_tau0_vs0p5 | `logs/trajcast_pretrain/PT_cos_X100_tau0_vs0p5/best_backbone.pt` | `ft_cos_X100_tau0_vs0p5_Y80_s100/101/102` | DONE |
+| cos_X100_tau1_vs0p1 | `logs/trajcast_pretrain/PT_cos_X100_tau1_vs0p1/best_backbone.pt` | `ft_cos_X100_tau1_vs0p1_Y80_s100/101/102` | DONE |
+| cos_X100_tau1_vs0p5 | `logs/trajcast_pretrain/PT_cos_X100_tau1_vs0p5/best_backbone.pt` | `ft_cos_X100_tau1_vs0p5_Y80_s100/101/102` | DONE |
+| cos_X100_tau2_vs0p1 | `logs/trajcast_pretrain/PT_cos_X100_tau2_vs0p1/best_backbone.pt` | `ft_cos_X100_tau2_vs0p1_Y80_s100/101/102` | DONE |
+| cos_X100_tau2_vs0p5 | `logs/trajcast_pretrain/PT_cos_X100_tau2_vs0p5/best_backbone.pt` | `ft_cos_X100_tau2_vs0p5_Y80_s100/101/102` | DONE |
+| cos_X60_tau0_vs0p1 | `logs/trajcast_pretrain/PT_cos_X60_tau0_vs0p1/best_backbone.pt` | `ft_cos_X60_tau0_vs0p1_Y80_s100/101/102` | DONE |
+| cos_X60_tau0_vs0p5 | `logs/trajcast_pretrain/PT_cos_X60_tau0_vs0p5/best_backbone.pt` | `ft_cos_X60_tau0_vs0p5_Y80_s100/101/102` | DONE |
+| cos_X60_tau1_vs0p1 | `logs/trajcast_pretrain/PT_cos_X60_tau1_vs0p1/best_backbone.pt` | `ft_cos_X60_tau1_vs0p1_Y80_s100/101/102` | DONE |
+| cos_X60_tau1_vs0p5 | `logs/trajcast_pretrain/PT_cos_X60_tau1_vs0p5/best_backbone.pt` | `ft_cos_X60_tau1_vs0p5_Y80_s100/101/102` | DONE |
+| cos_X60_tau2_vs0p1 | `logs/trajcast_pretrain/PT_cos_X60_tau2_vs0p1/best_backbone.pt` | `ft_cos_X60_tau2_vs0p1_Y80_s100/101/102` | DONE |
+| cos_X60_tau2_vs0p5 | `logs/trajcast_pretrain/PT_cos_X60_tau2_vs0p5/best_backbone.pt` | `ft_cos_X60_tau2_vs0p5_Y80_s100/101/102` | DONE |
+| cos_X20_tau0_vs0p1 | `logs/trajcast_pretrain/PT_cos_X20_tau0_vs0p1/best_backbone.pt` | `ft_cos_X20_tau0_vs0p1_Y80_s100/101/102` | DONE |
+| cos_X20_tau0_vs0p5 | `logs/trajcast_pretrain/PT_cos_X20_tau0_vs0p5/best_backbone.pt` | `ft_cos_X20_tau0_vs0p5_Y80_s100/101/102` | DONE |
+| cos_X20_tau1_vs0p1 | `logs/trajcast_pretrain/PT_cos_X20_tau1_vs0p1/best_backbone.pt` | `ft_cos_X20_tau1_vs0p1_Y80_s100/101/102` | DONE |
+| cos_X20_tau1_vs0p5 | `logs/trajcast_pretrain/PT_cos_X20_tau1_vs0p5/best_backbone.pt` | `ft_cos_X20_tau1_vs0p5_Y80_s100/101/102` | DONE |
+| cos_X20_tau2_vs0p1 | `logs/trajcast_pretrain/PT_cos_X20_tau2_vs0p1/best_backbone.pt` | `ft_cos_X20_tau2_vs0p1_Y80_s100/101/102` | DONE |
+| cos_X20_tau2_vs0p5 | `logs/trajcast_pretrain/PT_cos_X20_tau2_vs0p5/best_backbone.pt` | `ft_cos_X20_tau2_vs0p5_Y80_s100/101/102` | DONE |
 
 #### Y=60% (19 arms)
 
@@ -415,6 +419,31 @@ seed 100, per-signal train/val MSE logged.
 | cos_X20_tau1_vs0p1 | 0.06568 ± 0.00381 | 0.10286 ± 0.00659 | 0.02280 |
 
 (Y=100) Observation: several cosine-pretrained arms beat the no-pretraining baseline at the same full-data budget; best is `cos_X100_tau2_vs0.5` (ADE 0.05381, FDE 0.08267 vs baseline 0.05985 / 0.09038). Remaining Y values are running.
+
+### Finetuning results — Y=80% (57 runs)
+
+| arm | ADE mean±std | FDE mean±std | best val loss mean |
+|---|---|---|---|
+| cos_X60_tau0_vs0p5 | 0.05732 ± 0.00279 | 0.08985 ± 0.00552 | 0.02072 |
+| cos_X100_tau2_vs0p5 | 0.05842 ± 0.00158 | 0.08999 ± 0.00301 | 0.02299 |
+| cos_X60_tau2_vs0p5 | 0.06075 ± 0.00295 | 0.09403 ± 0.00505 | 0.02357 |
+| cos_X100_tau1_vs0p5 | 0.06213 ± 0.00132 | 0.09462 ± 0.00216 | 0.02446 |
+| cos_X60_tau0_vs0p1 | 0.06376 ± 0.00233 | 0.09810 ± 0.00417 | 0.02539 |
+| cos_X20_tau2_vs0p1 | 0.06382 ± 0.00085 | 0.09708 ± 0.00138 | 0.02627 |
+| cos_X100_tau2_vs0p1 | 0.06389 ± 0.00129 | 0.09836 ± 0.00297 | 0.02458 |
+| cos_X60_tau1_vs0p5 | 0.06394 ± 0.00155 | 0.09791 ± 0.00264 | 0.02554 |
+| cos_X60_tau2_vs0p1 | 0.06501 ± 0.00221 | 0.09815 ± 0.00299 | 0.02473 |
+| cos_X100_tau0_vs0p5 | 0.06513 ± 0.00205 | 0.09859 ± 0.00345 | 0.02393 |
+| cos_X20_tau1_vs0p5 | 0.06679 ± 0.00168 | 0.10146 ± 0.00419 | 0.02611 |
+| cos_X60_tau1_vs0p1 | 0.06688 ± 0.00270 | 0.10170 ± 0.00450 | 0.02599 |
+| cos_X20_tau1_vs0p1 | 0.06690 ± 0.00256 | 0.10487 ± 0.00567 | 0.02570 |
+| cos_X20_tau0_vs0p1 | 0.06700 ± 0.00232 | 0.10369 ± 0.00520 | 0.02567 |
+| cos_X100_tau0_vs0p1 | 0.06729 ± 0.00424 | 0.10336 ± 0.00911 | 0.02617 |
+| cos_X100_tau1_vs0p1 | 0.06747 ± 0.00247 | 0.10347 ± 0.00371 | 0.02409 |
+| cos_X20_tau0_vs0p5 | 0.06918 ± 0.00076 | 0.10576 ± 0.00096 | 0.02792 |
+| base | 0.07037 ± 0.00326 | 0.10582 ± 0.00566 | 0.03228 |
+| cos_X20_tau2_vs0p5 | 0.07047 ± 0.00041 | 0.10832 ± 0.00096 | 0.02663 |
+
 
 To be filled as the Y=80/60/40/20 sweeps finish.
 

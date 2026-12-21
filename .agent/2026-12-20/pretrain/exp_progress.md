@@ -103,6 +103,9 @@
   best val MSE range 0.9974 (`X100_tau2_vs0.5`) to 1.7422 (`X20_tau2_vs0.5`).
   Updated exp_report registry (all cosine rows DONE with values) and marked the
   cosine checklist item complete.
+- **2026-12-22 05-22 HKT**: Y=80 finetuning COMPLETE (57 new runs, 0 failed,
+  0 NaN/exploded); best `cos_X60_tau0_vs0p5` ADE 0.05732±0.00279 / FDE 0.08985±0.00552;
+  baseline ADE 0.07037 / FDE 0.10582. Y=60 started 05:20 HKT.
 - **2026-12-22 03-09 HKT**: Y=100 finetuning barrier passed: 54 new runs + 3
   reused baseline all DONE (0 failed, 54 new eval.json); Y=80 sweep started with
   57 new runs.
