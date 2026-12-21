@@ -58,6 +58,17 @@ THERMOSTAT_KEY: Final[str] = "thermostat"
 UNITS_KEY: Final[str] = "units"
 EXTRA_DOF_KEY: Final[str] = "extra_dof"
 
+# Pseudo-trajectory pretraining fields
+PSEUDO_VELOCITIES_KEY: Final[str] = "pseudo_velocities"
+PSEUDO_EDGE_VECTORS_KEY: Final[str] = "pseudo_edge_vectors"
+PSEUDO_EDGE_LENGTHS_KEY: Final[str] = "pseudo_edge_lengths"
+PSEUDO_THREE_BODY_ANGLES_KEY: Final[str] = "pseudo_three_body_angles"
+THREE_BODY_EDGE_INDEX_KEY: Final[str] = "three_body_edge_index"
+PRED_PSEUDO_EDGE_VECTORS_KEY: Final[str] = "pred_pseudo_edge_vectors"
+PRED_PSEUDO_EDGE_LENGTHS_KEY: Final[str] = "pred_pseudo_edge_lengths"
+PRED_PSEUDO_THREE_BODY_ANGLES_KEY: Final[str] = "pred_pseudo_three_body_angles"
+EDGE_MESSAGES_KEY: Final[str] = "edge_messages"
+
 
 # Define Mapping from ASE to keys used throughout this code
 INPUT_KEY_MAPPING: Dict[str, str] = {
