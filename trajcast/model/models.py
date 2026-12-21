@@ -167,7 +167,7 @@ class EfficientTrajCastModel(AbstractModel):
 
         self._build_model()
 
-    def forward(self, data: AtomicGraph) -> AtomicGraph:
+    def _encode_graph(self, data: AtomicGraph) -> AtomicGraph:
         data.compute_edge_vectors()
         # perform encoding
         data = self._encoding(data)
@@ -184,6 +184,24 @@ class EfficientTrajCastModel(AbstractModel):
             ),
             dim=1,
         )
+        return data
+
+    def forward_backbone(self, data: AtomicGraph) -> AtomicGraph:
+        """Run embeddings, LinearInit, and message passing without readout/conservation.
+
+        The final node embedding stays in ``node_features``. If the model config has
+        ``store_edge_messages: True``, the final layer's pre-pooling edge messages
+        are stored under ``edge_messages``.
+        """
+        data = self._encode_graph(data)
+        for name, module in self._int_out.named_children():
+            if name in ("LinearCompression", "LinearReadOut"):
+                break
+            data = module(data)
+        return data
+
+    def forward(self, data: AtomicGraph) -> AtomicGraph:
+        data = self._encode_graph(data)
         # now we can do the rest of the forward, i.e. interaction + readout
         data = self._int_out(data)
 
@@ -327,9 +345,11 @@ class EfficientTrajCastModel(AbstractModel):
 
         # save to module list and subsequently add additional layers
         mp_layers = torch.nn.ModuleList([])
+        store_edge_messages = self.config.get("store_edge_messages", False)
+        num_mp_layers = int(self.num_mp_layers)
 
         previous_irreps_out = linear_init_features.irreps_out
-        for lay_index in range(self.num_mp_layers):
+        for lay_index in range(num_mp_layers):
             mp_layer = ResidualConditionedMessagePassingLayer(
                 max_rotation_order=self.lmax,
                 edge_attributes_field=f"{SPHERICAL_HARMONIC_KEY}_{EDGE_VECTORS_KEY}",
@@ -350,12 +370,17 @@ class EfficientTrajCastModel(AbstractModel):
                     },
                 ),
                 species_emb_field=ATOM_TYPE_EMBEDDING_KEY,
+                store_edge_messages=store_edge_messages
+                and lay_index == num_mp_layers - 1,
                 cueq_config=cueq_config,
             )
 
             previous_irreps_out = mp_layer.irreps_out
 
             mp_layers.append(mp_layer)
+
+        self.final_node_features_irreps = previous_irreps_out[NODE_FEATURES_KEY]
+        self.final_edge_message_irreps = mp_layers[-1].dtp_edge.irreps_out
 
         # readout
         # compress to a quarter of the size

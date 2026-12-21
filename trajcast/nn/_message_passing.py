@@ -11,6 +11,7 @@ from trajcast.data._keys import (
     ATOM_TYPE_EMBEDDING_KEY,
     ATOM_TYPES_KEY,
     EDGE_LENGTHS_EMBEDDING_KEY,
+    EDGE_MESSAGES_KEY,
     EDGE_VECTORS_KEY,
     NODE_FEATURES_KEY,
     SPHERICAL_HARMONIC_KEY,
@@ -269,6 +270,7 @@ class ResidualConditionedMessagePassingLayer(AbstractMessagePassingLayer):
         vel_mlp_kwargs: Optional[Dict] = {},
         nl_gate_kwargs: Optional[Dict] = {},
         species_emb_field: Optional[str] = ATOM_TYPE_EMBEDDING_KEY,
+        store_edge_messages: Optional[bool] = False,
         *args,
         **kwargs,
     ) -> None:
@@ -278,6 +280,7 @@ class ResidualConditionedMessagePassingLayer(AbstractMessagePassingLayer):
         self.vel_emb_field = vel_emb_field
         self.vel_len_emb_field = vel_len_emb_field
         self.species_emb_field = species_emb_field
+        self.store_edge_messages = store_edge_messages
 
         if (
             vel_len_emb_field not in self.irreps_in
@@ -409,6 +412,8 @@ class ResidualConditionedMessagePassingLayer(AbstractMessagePassingLayer):
             data[self.edge_attributes_field],
             weights_dtp_edge,
         )
+        if self.store_edge_messages:
+            data[EDGE_MESSAGES_KEY] = messages
 
         # now pool messages together and normalize by average number of neighbors
         pooled_messages = (
