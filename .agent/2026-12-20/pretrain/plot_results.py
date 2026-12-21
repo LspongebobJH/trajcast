@@ -282,20 +282,39 @@ def collect_all():
     return data
 
 
+def kind_available_in_finetune(data, prefix):
+    for y in Y_VALUES:
+        y_data = data["finetune"].get(str(y), {})
+        for x in X_VALUES:
+            for tau in TAU_VALUES:
+                for vs in VS_VALUES:
+                    if arm_id(x, tau, vs, prefix) in y_data:
+                        return True
+    return False
+
+
 def plot_val_loss_per_y(data, outdir):
     paths = []
     for y in Y_VALUES:
         y_data = data["finetune"].get(str(y), {})
         if not y_data:
             continue
+        kinds = [
+            (prefix, kind)
+            for prefix, kind in ARM_KINDS
+            if kind_available_in_finetune(data, prefix)
+        ]
+        if not kinds:
+            kinds = [ARM_KINDS[0]]
         fig, axes = plt.subplots(
-            2,
+            len(kinds),
             3,
-            figsize=(14.0, 7.6),
+            figsize=(14.0, 3.8 * len(kinds)),
             sharey=False,
             facecolor=SURFACE,
+            squeeze=False,
         )
-        for row, (prefix, kind) in enumerate(ARM_KINDS):
+        for row, (prefix, kind) in enumerate(kinds):
             for col, x in enumerate(X_VALUES):
                 ax = axes[row][col]
                 style_axes(ax)
@@ -333,7 +352,7 @@ def plot_val_loss_per_y(data, outdir):
                         color=INK2,
                         fontsize=8,
                     )
-                if row == 1:
+                if row == len(kinds) - 1:
                     ax.set_xlabel(
                         "Finetuning optimizer steps", color=INK2, fontsize=8
                     )
@@ -609,8 +628,13 @@ def main():
     if not args.no_plots:
         plot_val_loss_per_y(data, args.outdir)
         for prefix, kind in ARM_KINDS:
-            plot_metrics_vs_y_for_kind(data, args.outdir, prefix, kind)
-        plot_metrics_vs_y_best(data, args.outdir)
+            if kind_available_in_finetune(data, prefix):
+                plot_metrics_vs_y_for_kind(data, args.outdir, prefix, kind)
+        if any(
+            kind_available_in_finetune(data, prefix)
+            for prefix, _ in ARM_KINDS
+        ):
+            plot_metrics_vs_y_best(data, args.outdir)
         plot_pretrain_curves(data, args.outdir)
     results_path = os.path.join(args.outdir, "results.json")
     with open(results_path, "w") as f:

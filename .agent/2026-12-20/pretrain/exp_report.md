@@ -6,6 +6,11 @@ TrajCast on MD17 uracil, followed by conditional-generation finetuning.
 
 ## Current status
 
+- **2026-12-21 22-20 HKT**: per user instruction, finetuning of the 18
+  non-cosine (constant-lr) pretrained arms is deferred for now. Immediate
+  finetuning sweep = 19 arms (18 cosine-lr + baseline) x 5 Y x 3 seeds = 285
+  runs (3 baseline Y=100 reused; 282 new). Constant-lr pretraining remains
+  complete/recorded; cosine pretraining sweep is launched next.
 - **2026-12-21 22-15 HKT**: constant-lr pretraining 16/18 DONE (all X=100/X=60
   and X20 tau0/tau1; best val MSE 0.445-0.635), `PT_X20_tau2_vs0.1` and
   `PT_X20_tau2_vs0.5` running at step 2000/4000 (best val 0.840 / 0.685).
@@ -100,33 +105,15 @@ Fixed: CosineAnnealingLR per optimizer step, T_max=5000, eta_min=1e-5, base lr s
 | `R2_bs128_lr3e-3_s101` | base | 100 | 101 | DONE (reused) | 0.0614 | 0.0920 | existing reproduction run |
 | `R2_bs128_lr3e-3_s102` | base | 100 | 102 | DONE (reused) | 0.0602 | 0.0912 | existing reproduction run |
 
-### Finetuning — planned runs (552 new; one Y at a time)
+### Finetuning — planned runs (282 new; one Y at a time)
 
-For each Y, 37 arms x 3 seeds; baseline Y=100 seeds reused above. `--pretrained-ckpt` column gives the best-backbone path for pretrained arms (none for baseline).
+Immediate sweep uses 19 arms (18 cosine-lr pretrained + baseline) x 3 seeds per Y; baseline Y=100 seeds reuse the finished runs above. `--pretrained-ckpt` column gives the best-backbone path for pretrained arms (none for baseline).
 
-#### Y=100% (37 arms)
+#### Y=100% (19 arms)
 
 | arm | pretrained checkpoint | exp names (seeds 100,101,102) | status |
 |---|---|---|---|
 | base | - | `R2_bs128_lr3e-3_s100/101/102` | DONE (reused) |
-| X100_tau0_vs0p1 | `logs/trajcast_pretrain/PT_X100_tau0_vs0p1/best_backbone.pt` | `ft_X100_tau0_vs0p1_Y100_s100/101/102` | PLANNED |
-| X100_tau0_vs0p5 | `logs/trajcast_pretrain/PT_X100_tau0_vs0p5/best_backbone.pt` | `ft_X100_tau0_vs0p5_Y100_s100/101/102` | PLANNED |
-| X100_tau1_vs0p1 | `logs/trajcast_pretrain/PT_X100_tau1_vs0p1/best_backbone.pt` | `ft_X100_tau1_vs0p1_Y100_s100/101/102` | PLANNED |
-| X100_tau1_vs0p5 | `logs/trajcast_pretrain/PT_X100_tau1_vs0p5/best_backbone.pt` | `ft_X100_tau1_vs0p5_Y100_s100/101/102` | PLANNED |
-| X100_tau2_vs0p1 | `logs/trajcast_pretrain/PT_X100_tau2_vs0p1/best_backbone.pt` | `ft_X100_tau2_vs0p1_Y100_s100/101/102` | PLANNED |
-| X100_tau2_vs0p5 | `logs/trajcast_pretrain/PT_X100_tau2_vs0p5/best_backbone.pt` | `ft_X100_tau2_vs0p5_Y100_s100/101/102` | PLANNED |
-| X60_tau0_vs0p1 | `logs/trajcast_pretrain/PT_X60_tau0_vs0p1/best_backbone.pt` | `ft_X60_tau0_vs0p1_Y100_s100/101/102` | PLANNED |
-| X60_tau0_vs0p5 | `logs/trajcast_pretrain/PT_X60_tau0_vs0p5/best_backbone.pt` | `ft_X60_tau0_vs0p5_Y100_s100/101/102` | PLANNED |
-| X60_tau1_vs0p1 | `logs/trajcast_pretrain/PT_X60_tau1_vs0p1/best_backbone.pt` | `ft_X60_tau1_vs0p1_Y100_s100/101/102` | PLANNED |
-| X60_tau1_vs0p5 | `logs/trajcast_pretrain/PT_X60_tau1_vs0p5/best_backbone.pt` | `ft_X60_tau1_vs0p5_Y100_s100/101/102` | PLANNED |
-| X60_tau2_vs0p1 | `logs/trajcast_pretrain/PT_X60_tau2_vs0p1/best_backbone.pt` | `ft_X60_tau2_vs0p1_Y100_s100/101/102` | PLANNED |
-| X60_tau2_vs0p5 | `logs/trajcast_pretrain/PT_X60_tau2_vs0p5/best_backbone.pt` | `ft_X60_tau2_vs0p5_Y100_s100/101/102` | PLANNED |
-| X20_tau0_vs0p1 | `logs/trajcast_pretrain/PT_X20_tau0_vs0p1/best_backbone.pt` | `ft_X20_tau0_vs0p1_Y100_s100/101/102` | PLANNED |
-| X20_tau0_vs0p5 | `logs/trajcast_pretrain/PT_X20_tau0_vs0p5/best_backbone.pt` | `ft_X20_tau0_vs0p5_Y100_s100/101/102` | PLANNED |
-| X20_tau1_vs0p1 | `logs/trajcast_pretrain/PT_X20_tau1_vs0p1/best_backbone.pt` | `ft_X20_tau1_vs0p1_Y100_s100/101/102` | PLANNED |
-| X20_tau1_vs0p5 | `logs/trajcast_pretrain/PT_X20_tau1_vs0p5/best_backbone.pt` | `ft_X20_tau1_vs0p5_Y100_s100/101/102` | PLANNED |
-| X20_tau2_vs0p1 | `logs/trajcast_pretrain/PT_X20_tau2_vs0p1/best_backbone.pt` | `ft_X20_tau2_vs0p1_Y100_s100/101/102` | PLANNED |
-| X20_tau2_vs0p5 | `logs/trajcast_pretrain/PT_X20_tau2_vs0p5/best_backbone.pt` | `ft_X20_tau2_vs0p5_Y100_s100/101/102` | PLANNED |
 | cos_X100_tau0_vs0p1 | `logs/trajcast_pretrain/PT_cos_X100_tau0_vs0p1/best_backbone.pt` | `ft_cos_X100_tau0_vs0p1_Y100_s100/101/102` | PLANNED |
 | cos_X100_tau0_vs0p5 | `logs/trajcast_pretrain/PT_cos_X100_tau0_vs0p5/best_backbone.pt` | `ft_cos_X100_tau0_vs0p5_Y100_s100/101/102` | PLANNED |
 | cos_X100_tau1_vs0p1 | `logs/trajcast_pretrain/PT_cos_X100_tau1_vs0p1/best_backbone.pt` | `ft_cos_X100_tau1_vs0p1_Y100_s100/101/102` | PLANNED |
@@ -146,29 +133,11 @@ For each Y, 37 arms x 3 seeds; baseline Y=100 seeds reused above. `--pretrained-
 | cos_X20_tau2_vs0p1 | `logs/trajcast_pretrain/PT_cos_X20_tau2_vs0p1/best_backbone.pt` | `ft_cos_X20_tau2_vs0p1_Y100_s100/101/102` | PLANNED |
 | cos_X20_tau2_vs0p5 | `logs/trajcast_pretrain/PT_cos_X20_tau2_vs0p5/best_backbone.pt` | `ft_cos_X20_tau2_vs0p5_Y100_s100/101/102` | PLANNED |
 
-#### Y=80% (37 arms)
+#### Y=80% (19 arms)
 
 | arm | pretrained checkpoint | exp names (seeds 100,101,102) | status |
 |---|---|---|---|
 | base | - | `ft_base_Y80_s100/101/102` | PLANNED |
-| X100_tau0_vs0p1 | `logs/trajcast_pretrain/PT_X100_tau0_vs0p1/best_backbone.pt` | `ft_X100_tau0_vs0p1_Y80_s100/101/102` | PLANNED |
-| X100_tau0_vs0p5 | `logs/trajcast_pretrain/PT_X100_tau0_vs0p5/best_backbone.pt` | `ft_X100_tau0_vs0p5_Y80_s100/101/102` | PLANNED |
-| X100_tau1_vs0p1 | `logs/trajcast_pretrain/PT_X100_tau1_vs0p1/best_backbone.pt` | `ft_X100_tau1_vs0p1_Y80_s100/101/102` | PLANNED |
-| X100_tau1_vs0p5 | `logs/trajcast_pretrain/PT_X100_tau1_vs0p5/best_backbone.pt` | `ft_X100_tau1_vs0p5_Y80_s100/101/102` | PLANNED |
-| X100_tau2_vs0p1 | `logs/trajcast_pretrain/PT_X100_tau2_vs0p1/best_backbone.pt` | `ft_X100_tau2_vs0p1_Y80_s100/101/102` | PLANNED |
-| X100_tau2_vs0p5 | `logs/trajcast_pretrain/PT_X100_tau2_vs0p5/best_backbone.pt` | `ft_X100_tau2_vs0p5_Y80_s100/101/102` | PLANNED |
-| X60_tau0_vs0p1 | `logs/trajcast_pretrain/PT_X60_tau0_vs0p1/best_backbone.pt` | `ft_X60_tau0_vs0p1_Y80_s100/101/102` | PLANNED |
-| X60_tau0_vs0p5 | `logs/trajcast_pretrain/PT_X60_tau0_vs0p5/best_backbone.pt` | `ft_X60_tau0_vs0p5_Y80_s100/101/102` | PLANNED |
-| X60_tau1_vs0p1 | `logs/trajcast_pretrain/PT_X60_tau1_vs0p1/best_backbone.pt` | `ft_X60_tau1_vs0p1_Y80_s100/101/102` | PLANNED |
-| X60_tau1_vs0p5 | `logs/trajcast_pretrain/PT_X60_tau1_vs0p5/best_backbone.pt` | `ft_X60_tau1_vs0p5_Y80_s100/101/102` | PLANNED |
-| X60_tau2_vs0p1 | `logs/trajcast_pretrain/PT_X60_tau2_vs0p1/best_backbone.pt` | `ft_X60_tau2_vs0p1_Y80_s100/101/102` | PLANNED |
-| X60_tau2_vs0p5 | `logs/trajcast_pretrain/PT_X60_tau2_vs0p5/best_backbone.pt` | `ft_X60_tau2_vs0p5_Y80_s100/101/102` | PLANNED |
-| X20_tau0_vs0p1 | `logs/trajcast_pretrain/PT_X20_tau0_vs0p1/best_backbone.pt` | `ft_X20_tau0_vs0p1_Y80_s100/101/102` | PLANNED |
-| X20_tau0_vs0p5 | `logs/trajcast_pretrain/PT_X20_tau0_vs0p5/best_backbone.pt` | `ft_X20_tau0_vs0p5_Y80_s100/101/102` | PLANNED |
-| X20_tau1_vs0p1 | `logs/trajcast_pretrain/PT_X20_tau1_vs0p1/best_backbone.pt` | `ft_X20_tau1_vs0p1_Y80_s100/101/102` | PLANNED |
-| X20_tau1_vs0p5 | `logs/trajcast_pretrain/PT_X20_tau1_vs0p5/best_backbone.pt` | `ft_X20_tau1_vs0p5_Y80_s100/101/102` | PLANNED |
-| X20_tau2_vs0p1 | `logs/trajcast_pretrain/PT_X20_tau2_vs0p1/best_backbone.pt` | `ft_X20_tau2_vs0p1_Y80_s100/101/102` | PLANNED |
-| X20_tau2_vs0p5 | `logs/trajcast_pretrain/PT_X20_tau2_vs0p5/best_backbone.pt` | `ft_X20_tau2_vs0p5_Y80_s100/101/102` | PLANNED |
 | cos_X100_tau0_vs0p1 | `logs/trajcast_pretrain/PT_cos_X100_tau0_vs0p1/best_backbone.pt` | `ft_cos_X100_tau0_vs0p1_Y80_s100/101/102` | PLANNED |
 | cos_X100_tau0_vs0p5 | `logs/trajcast_pretrain/PT_cos_X100_tau0_vs0p5/best_backbone.pt` | `ft_cos_X100_tau0_vs0p5_Y80_s100/101/102` | PLANNED |
 | cos_X100_tau1_vs0p1 | `logs/trajcast_pretrain/PT_cos_X100_tau1_vs0p1/best_backbone.pt` | `ft_cos_X100_tau1_vs0p1_Y80_s100/101/102` | PLANNED |
@@ -188,29 +157,11 @@ For each Y, 37 arms x 3 seeds; baseline Y=100 seeds reused above. `--pretrained-
 | cos_X20_tau2_vs0p1 | `logs/trajcast_pretrain/PT_cos_X20_tau2_vs0p1/best_backbone.pt` | `ft_cos_X20_tau2_vs0p1_Y80_s100/101/102` | PLANNED |
 | cos_X20_tau2_vs0p5 | `logs/trajcast_pretrain/PT_cos_X20_tau2_vs0p5/best_backbone.pt` | `ft_cos_X20_tau2_vs0p5_Y80_s100/101/102` | PLANNED |
 
-#### Y=60% (37 arms)
+#### Y=60% (19 arms)
 
 | arm | pretrained checkpoint | exp names (seeds 100,101,102) | status |
 |---|---|---|---|
 | base | - | `ft_base_Y60_s100/101/102` | PLANNED |
-| X100_tau0_vs0p1 | `logs/trajcast_pretrain/PT_X100_tau0_vs0p1/best_backbone.pt` | `ft_X100_tau0_vs0p1_Y60_s100/101/102` | PLANNED |
-| X100_tau0_vs0p5 | `logs/trajcast_pretrain/PT_X100_tau0_vs0p5/best_backbone.pt` | `ft_X100_tau0_vs0p5_Y60_s100/101/102` | PLANNED |
-| X100_tau1_vs0p1 | `logs/trajcast_pretrain/PT_X100_tau1_vs0p1/best_backbone.pt` | `ft_X100_tau1_vs0p1_Y60_s100/101/102` | PLANNED |
-| X100_tau1_vs0p5 | `logs/trajcast_pretrain/PT_X100_tau1_vs0p5/best_backbone.pt` | `ft_X100_tau1_vs0p5_Y60_s100/101/102` | PLANNED |
-| X100_tau2_vs0p1 | `logs/trajcast_pretrain/PT_X100_tau2_vs0p1/best_backbone.pt` | `ft_X100_tau2_vs0p1_Y60_s100/101/102` | PLANNED |
-| X100_tau2_vs0p5 | `logs/trajcast_pretrain/PT_X100_tau2_vs0p5/best_backbone.pt` | `ft_X100_tau2_vs0p5_Y60_s100/101/102` | PLANNED |
-| X60_tau0_vs0p1 | `logs/trajcast_pretrain/PT_X60_tau0_vs0p1/best_backbone.pt` | `ft_X60_tau0_vs0p1_Y60_s100/101/102` | PLANNED |
-| X60_tau0_vs0p5 | `logs/trajcast_pretrain/PT_X60_tau0_vs0p5/best_backbone.pt` | `ft_X60_tau0_vs0p5_Y60_s100/101/102` | PLANNED |
-| X60_tau1_vs0p1 | `logs/trajcast_pretrain/PT_X60_tau1_vs0p1/best_backbone.pt` | `ft_X60_tau1_vs0p1_Y60_s100/101/102` | PLANNED |
-| X60_tau1_vs0p5 | `logs/trajcast_pretrain/PT_X60_tau1_vs0p5/best_backbone.pt` | `ft_X60_tau1_vs0p5_Y60_s100/101/102` | PLANNED |
-| X60_tau2_vs0p1 | `logs/trajcast_pretrain/PT_X60_tau2_vs0p1/best_backbone.pt` | `ft_X60_tau2_vs0p1_Y60_s100/101/102` | PLANNED |
-| X60_tau2_vs0p5 | `logs/trajcast_pretrain/PT_X60_tau2_vs0p5/best_backbone.pt` | `ft_X60_tau2_vs0p5_Y60_s100/101/102` | PLANNED |
-| X20_tau0_vs0p1 | `logs/trajcast_pretrain/PT_X20_tau0_vs0p1/best_backbone.pt` | `ft_X20_tau0_vs0p1_Y60_s100/101/102` | PLANNED |
-| X20_tau0_vs0p5 | `logs/trajcast_pretrain/PT_X20_tau0_vs0p5/best_backbone.pt` | `ft_X20_tau0_vs0p5_Y60_s100/101/102` | PLANNED |
-| X20_tau1_vs0p1 | `logs/trajcast_pretrain/PT_X20_tau1_vs0p1/best_backbone.pt` | `ft_X20_tau1_vs0p1_Y60_s100/101/102` | PLANNED |
-| X20_tau1_vs0p5 | `logs/trajcast_pretrain/PT_X20_tau1_vs0p5/best_backbone.pt` | `ft_X20_tau1_vs0p5_Y60_s100/101/102` | PLANNED |
-| X20_tau2_vs0p1 | `logs/trajcast_pretrain/PT_X20_tau2_vs0p1/best_backbone.pt` | `ft_X20_tau2_vs0p1_Y60_s100/101/102` | PLANNED |
-| X20_tau2_vs0p5 | `logs/trajcast_pretrain/PT_X20_tau2_vs0p5/best_backbone.pt` | `ft_X20_tau2_vs0p5_Y60_s100/101/102` | PLANNED |
 | cos_X100_tau0_vs0p1 | `logs/trajcast_pretrain/PT_cos_X100_tau0_vs0p1/best_backbone.pt` | `ft_cos_X100_tau0_vs0p1_Y60_s100/101/102` | PLANNED |
 | cos_X100_tau0_vs0p5 | `logs/trajcast_pretrain/PT_cos_X100_tau0_vs0p5/best_backbone.pt` | `ft_cos_X100_tau0_vs0p5_Y60_s100/101/102` | PLANNED |
 | cos_X100_tau1_vs0p1 | `logs/trajcast_pretrain/PT_cos_X100_tau1_vs0p1/best_backbone.pt` | `ft_cos_X100_tau1_vs0p1_Y60_s100/101/102` | PLANNED |
@@ -230,29 +181,11 @@ For each Y, 37 arms x 3 seeds; baseline Y=100 seeds reused above. `--pretrained-
 | cos_X20_tau2_vs0p1 | `logs/trajcast_pretrain/PT_cos_X20_tau2_vs0p1/best_backbone.pt` | `ft_cos_X20_tau2_vs0p1_Y60_s100/101/102` | PLANNED |
 | cos_X20_tau2_vs0p5 | `logs/trajcast_pretrain/PT_cos_X20_tau2_vs0p5/best_backbone.pt` | `ft_cos_X20_tau2_vs0p5_Y60_s100/101/102` | PLANNED |
 
-#### Y=40% (37 arms)
+#### Y=40% (19 arms)
 
 | arm | pretrained checkpoint | exp names (seeds 100,101,102) | status |
 |---|---|---|---|
 | base | - | `ft_base_Y40_s100/101/102` | PLANNED |
-| X100_tau0_vs0p1 | `logs/trajcast_pretrain/PT_X100_tau0_vs0p1/best_backbone.pt` | `ft_X100_tau0_vs0p1_Y40_s100/101/102` | PLANNED |
-| X100_tau0_vs0p5 | `logs/trajcast_pretrain/PT_X100_tau0_vs0p5/best_backbone.pt` | `ft_X100_tau0_vs0p5_Y40_s100/101/102` | PLANNED |
-| X100_tau1_vs0p1 | `logs/trajcast_pretrain/PT_X100_tau1_vs0p1/best_backbone.pt` | `ft_X100_tau1_vs0p1_Y40_s100/101/102` | PLANNED |
-| X100_tau1_vs0p5 | `logs/trajcast_pretrain/PT_X100_tau1_vs0p5/best_backbone.pt` | `ft_X100_tau1_vs0p5_Y40_s100/101/102` | PLANNED |
-| X100_tau2_vs0p1 | `logs/trajcast_pretrain/PT_X100_tau2_vs0p1/best_backbone.pt` | `ft_X100_tau2_vs0p1_Y40_s100/101/102` | PLANNED |
-| X100_tau2_vs0p5 | `logs/trajcast_pretrain/PT_X100_tau2_vs0p5/best_backbone.pt` | `ft_X100_tau2_vs0p5_Y40_s100/101/102` | PLANNED |
-| X60_tau0_vs0p1 | `logs/trajcast_pretrain/PT_X60_tau0_vs0p1/best_backbone.pt` | `ft_X60_tau0_vs0p1_Y40_s100/101/102` | PLANNED |
-| X60_tau0_vs0p5 | `logs/trajcast_pretrain/PT_X60_tau0_vs0p5/best_backbone.pt` | `ft_X60_tau0_vs0p5_Y40_s100/101/102` | PLANNED |
-| X60_tau1_vs0p1 | `logs/trajcast_pretrain/PT_X60_tau1_vs0p1/best_backbone.pt` | `ft_X60_tau1_vs0p1_Y40_s100/101/102` | PLANNED |
-| X60_tau1_vs0p5 | `logs/trajcast_pretrain/PT_X60_tau1_vs0p5/best_backbone.pt` | `ft_X60_tau1_vs0p5_Y40_s100/101/102` | PLANNED |
-| X60_tau2_vs0p1 | `logs/trajcast_pretrain/PT_X60_tau2_vs0p1/best_backbone.pt` | `ft_X60_tau2_vs0p1_Y40_s100/101/102` | PLANNED |
-| X60_tau2_vs0p5 | `logs/trajcast_pretrain/PT_X60_tau2_vs0p5/best_backbone.pt` | `ft_X60_tau2_vs0p5_Y40_s100/101/102` | PLANNED |
-| X20_tau0_vs0p1 | `logs/trajcast_pretrain/PT_X20_tau0_vs0p1/best_backbone.pt` | `ft_X20_tau0_vs0p1_Y40_s100/101/102` | PLANNED |
-| X20_tau0_vs0p5 | `logs/trajcast_pretrain/PT_X20_tau0_vs0p5/best_backbone.pt` | `ft_X20_tau0_vs0p5_Y40_s100/101/102` | PLANNED |
-| X20_tau1_vs0p1 | `logs/trajcast_pretrain/PT_X20_tau1_vs0p1/best_backbone.pt` | `ft_X20_tau1_vs0p1_Y40_s100/101/102` | PLANNED |
-| X20_tau1_vs0p5 | `logs/trajcast_pretrain/PT_X20_tau1_vs0p5/best_backbone.pt` | `ft_X20_tau1_vs0p5_Y40_s100/101/102` | PLANNED |
-| X20_tau2_vs0p1 | `logs/trajcast_pretrain/PT_X20_tau2_vs0p1/best_backbone.pt` | `ft_X20_tau2_vs0p1_Y40_s100/101/102` | PLANNED |
-| X20_tau2_vs0p5 | `logs/trajcast_pretrain/PT_X20_tau2_vs0p5/best_backbone.pt` | `ft_X20_tau2_vs0p5_Y40_s100/101/102` | PLANNED |
 | cos_X100_tau0_vs0p1 | `logs/trajcast_pretrain/PT_cos_X100_tau0_vs0p1/best_backbone.pt` | `ft_cos_X100_tau0_vs0p1_Y40_s100/101/102` | PLANNED |
 | cos_X100_tau0_vs0p5 | `logs/trajcast_pretrain/PT_cos_X100_tau0_vs0p5/best_backbone.pt` | `ft_cos_X100_tau0_vs0p5_Y40_s100/101/102` | PLANNED |
 | cos_X100_tau1_vs0p1 | `logs/trajcast_pretrain/PT_cos_X100_tau1_vs0p1/best_backbone.pt` | `ft_cos_X100_tau1_vs0p1_Y40_s100/101/102` | PLANNED |
@@ -272,29 +205,11 @@ For each Y, 37 arms x 3 seeds; baseline Y=100 seeds reused above. `--pretrained-
 | cos_X20_tau2_vs0p1 | `logs/trajcast_pretrain/PT_cos_X20_tau2_vs0p1/best_backbone.pt` | `ft_cos_X20_tau2_vs0p1_Y40_s100/101/102` | PLANNED |
 | cos_X20_tau2_vs0p5 | `logs/trajcast_pretrain/PT_cos_X20_tau2_vs0p5/best_backbone.pt` | `ft_cos_X20_tau2_vs0p5_Y40_s100/101/102` | PLANNED |
 
-#### Y=20% (37 arms)
+#### Y=20% (19 arms)
 
 | arm | pretrained checkpoint | exp names (seeds 100,101,102) | status |
 |---|---|---|---|
 | base | - | `ft_base_Y20_s100/101/102` | PLANNED |
-| X100_tau0_vs0p1 | `logs/trajcast_pretrain/PT_X100_tau0_vs0p1/best_backbone.pt` | `ft_X100_tau0_vs0p1_Y20_s100/101/102` | PLANNED |
-| X100_tau0_vs0p5 | `logs/trajcast_pretrain/PT_X100_tau0_vs0p5/best_backbone.pt` | `ft_X100_tau0_vs0p5_Y20_s100/101/102` | PLANNED |
-| X100_tau1_vs0p1 | `logs/trajcast_pretrain/PT_X100_tau1_vs0p1/best_backbone.pt` | `ft_X100_tau1_vs0p1_Y20_s100/101/102` | PLANNED |
-| X100_tau1_vs0p5 | `logs/trajcast_pretrain/PT_X100_tau1_vs0p5/best_backbone.pt` | `ft_X100_tau1_vs0p5_Y20_s100/101/102` | PLANNED |
-| X100_tau2_vs0p1 | `logs/trajcast_pretrain/PT_X100_tau2_vs0p1/best_backbone.pt` | `ft_X100_tau2_vs0p1_Y20_s100/101/102` | PLANNED |
-| X100_tau2_vs0p5 | `logs/trajcast_pretrain/PT_X100_tau2_vs0p5/best_backbone.pt` | `ft_X100_tau2_vs0p5_Y20_s100/101/102` | PLANNED |
-| X60_tau0_vs0p1 | `logs/trajcast_pretrain/PT_X60_tau0_vs0p1/best_backbone.pt` | `ft_X60_tau0_vs0p1_Y20_s100/101/102` | PLANNED |
-| X60_tau0_vs0p5 | `logs/trajcast_pretrain/PT_X60_tau0_vs0p5/best_backbone.pt` | `ft_X60_tau0_vs0p5_Y20_s100/101/102` | PLANNED |
-| X60_tau1_vs0p1 | `logs/trajcast_pretrain/PT_X60_tau1_vs0p1/best_backbone.pt` | `ft_X60_tau1_vs0p1_Y20_s100/101/102` | PLANNED |
-| X60_tau1_vs0p5 | `logs/trajcast_pretrain/PT_X60_tau1_vs0p5/best_backbone.pt` | `ft_X60_tau1_vs0p5_Y20_s100/101/102` | PLANNED |
-| X60_tau2_vs0p1 | `logs/trajcast_pretrain/PT_X60_tau2_vs0p1/best_backbone.pt` | `ft_X60_tau2_vs0p1_Y20_s100/101/102` | PLANNED |
-| X60_tau2_vs0p5 | `logs/trajcast_pretrain/PT_X60_tau2_vs0p5/best_backbone.pt` | `ft_X60_tau2_vs0p5_Y20_s100/101/102` | PLANNED |
-| X20_tau0_vs0p1 | `logs/trajcast_pretrain/PT_X20_tau0_vs0p1/best_backbone.pt` | `ft_X20_tau0_vs0p1_Y20_s100/101/102` | PLANNED |
-| X20_tau0_vs0p5 | `logs/trajcast_pretrain/PT_X20_tau0_vs0p5/best_backbone.pt` | `ft_X20_tau0_vs0p5_Y20_s100/101/102` | PLANNED |
-| X20_tau1_vs0p1 | `logs/trajcast_pretrain/PT_X20_tau1_vs0p1/best_backbone.pt` | `ft_X20_tau1_vs0p1_Y20_s100/101/102` | PLANNED |
-| X20_tau1_vs0p5 | `logs/trajcast_pretrain/PT_X20_tau1_vs0p5/best_backbone.pt` | `ft_X20_tau1_vs0p5_Y20_s100/101/102` | PLANNED |
-| X20_tau2_vs0p1 | `logs/trajcast_pretrain/PT_X20_tau2_vs0p1/best_backbone.pt` | `ft_X20_tau2_vs0p1_Y20_s100/101/102` | PLANNED |
-| X20_tau2_vs0p5 | `logs/trajcast_pretrain/PT_X20_tau2_vs0p5/best_backbone.pt` | `ft_X20_tau2_vs0p5_Y20_s100/101/102` | PLANNED |
 | cos_X100_tau0_vs0p1 | `logs/trajcast_pretrain/PT_cos_X100_tau0_vs0p1/best_backbone.pt` | `ft_cos_X100_tau0_vs0p1_Y20_s100/101/102` | PLANNED |
 | cos_X100_tau0_vs0p5 | `logs/trajcast_pretrain/PT_cos_X100_tau0_vs0p5/best_backbone.pt` | `ft_cos_X100_tau0_vs0p5_Y20_s100/101/102` | PLANNED |
 | cos_X100_tau1_vs0p1 | `logs/trajcast_pretrain/PT_cos_X100_tau1_vs0p1/best_backbone.pt` | `ft_cos_X100_tau1_vs0p1_Y20_s100/101/102` | PLANNED |
@@ -313,6 +228,31 @@ For each Y, 37 arms x 3 seeds; baseline Y=100 seeds reused above. `--pretrained-
 | cos_X20_tau1_vs0p5 | `logs/trajcast_pretrain/PT_cos_X20_tau1_vs0p5/best_backbone.pt` | `ft_cos_X20_tau1_vs0p5_Y20_s100/101/102` | PLANNED |
 | cos_X20_tau2_vs0p1 | `logs/trajcast_pretrain/PT_cos_X20_tau2_vs0p1/best_backbone.pt` | `ft_cos_X20_tau2_vs0p1_Y20_s100/101/102` | PLANNED |
 | cos_X20_tau2_vs0p5 | `logs/trajcast_pretrain/PT_cos_X20_tau2_vs0p5/best_backbone.pt` | `ft_cos_X20_tau2_vs0p5_Y20_s100/101/102` | PLANNED |
+
+### Finetuning — deferred (constant-lr pretrained arms, 270 runs)
+
+Per user instruction (22-20 HKT), finetuning of these 18 constant-lr pretrained arms is left aside for now (pretraining checkpoints/metrics exist under `logs/trajcast_pretrain/PT_<arm>/`). Each would have `ft_<arm>_Y{Y}_s{seed}` for Y in {100,80,60,40,20}, seeds 100/101/102.
+
+| arm | pretrained checkpoint | status |
+|---|---|---|
+| X100_tau0_vs0p1 | `logs/trajcast_pretrain/PT_X100_tau0_vs0p1/best_backbone.pt` | DEFERRED |
+| X100_tau0_vs0p5 | `logs/trajcast_pretrain/PT_X100_tau0_vs0p5/best_backbone.pt` | DEFERRED |
+| X100_tau1_vs0p1 | `logs/trajcast_pretrain/PT_X100_tau1_vs0p1/best_backbone.pt` | DEFERRED |
+| X100_tau1_vs0p5 | `logs/trajcast_pretrain/PT_X100_tau1_vs0p5/best_backbone.pt` | DEFERRED |
+| X100_tau2_vs0p1 | `logs/trajcast_pretrain/PT_X100_tau2_vs0p1/best_backbone.pt` | DEFERRED |
+| X100_tau2_vs0p5 | `logs/trajcast_pretrain/PT_X100_tau2_vs0p5/best_backbone.pt` | DEFERRED |
+| X60_tau0_vs0p1 | `logs/trajcast_pretrain/PT_X60_tau0_vs0p1/best_backbone.pt` | DEFERRED |
+| X60_tau0_vs0p5 | `logs/trajcast_pretrain/PT_X60_tau0_vs0p5/best_backbone.pt` | DEFERRED |
+| X60_tau1_vs0p1 | `logs/trajcast_pretrain/PT_X60_tau1_vs0p1/best_backbone.pt` | DEFERRED |
+| X60_tau1_vs0p5 | `logs/trajcast_pretrain/PT_X60_tau1_vs0p5/best_backbone.pt` | DEFERRED |
+| X60_tau2_vs0p1 | `logs/trajcast_pretrain/PT_X60_tau2_vs0p1/best_backbone.pt` | DEFERRED |
+| X60_tau2_vs0p5 | `logs/trajcast_pretrain/PT_X60_tau2_vs0p5/best_backbone.pt` | DEFERRED |
+| X20_tau0_vs0p1 | `logs/trajcast_pretrain/PT_X20_tau0_vs0p1/best_backbone.pt` | DEFERRED |
+| X20_tau0_vs0p5 | `logs/trajcast_pretrain/PT_X20_tau0_vs0p5/best_backbone.pt` | DEFERRED |
+| X20_tau1_vs0p1 | `logs/trajcast_pretrain/PT_X20_tau1_vs0p1/best_backbone.pt` | DEFERRED |
+| X20_tau1_vs0p5 | `logs/trajcast_pretrain/PT_X20_tau1_vs0p5/best_backbone.pt` | DEFERRED |
+| X20_tau2_vs0p1 | `logs/trajcast_pretrain/PT_X20_tau2_vs0p1/best_backbone.pt` | DEFERRED |
+| X20_tau2_vs0p5 | `logs/trajcast_pretrain/PT_X20_tau2_vs0p5/best_backbone.pt` | DEFERRED |
 
 ## Plan
 
@@ -375,7 +315,7 @@ For each Y, 37 arms x 3 seeds; baseline Y=100 seeds reused above. `--pretrained-
 | item | value |
 |---|---|
 | recipe | R2: `EfficientTrajCastModel`, batch 128, lr 3e-3, Adam amsgrad, max_grad_norm 0.5, scheduler none, 100 epochs, MSE on displacements + update velocities, val batch 1024 every epoch, best checkpoint by val loss |
-| arms | 36 pretrained arms (`X{X}_tau{T}_vs{V}` constant-lr and `cos_X{X}_tau{T}_vs{V}` cosine-lr) + baseline `base` (no pretraining) |
+| arms | immediate sweep: 18 cosine-lr pretrained arms `cos_X{X}_tau{T}_vs{V}` + baseline `base` (no pretraining) = 19 arms; 18 constant-lr arms deferred |
 | seeds | 100, 101, 102 |
 | exp names | `logs/trajcast_md17/ft_{arm}_Y{Y}_s{seed}/`; baseline Y=100 seeds reuse `R2_bs128_lr3e-3_s{100,101,102}` |
 | wandb | entity `mr_spongebob`; pretraining project `trajcast_pretrain`, finetuning project `trajcast_md17` (run name = exp name) |
@@ -417,15 +357,14 @@ arms are queued after the constant-lr sweep; finetuning checkpoints will be
 
 ### Finetuning run matrix
 
-- For each Y in {100, 80, 60, 40, 20}: 37 arms (18 constant-lr pretrained + 18
-  cosine-lr pretrained + baseline) x 3 seeds = 111 runs. Baseline Y=100 seeds
-  100/101/102 map to existing `logs/trajcast_md17/R2_bs128_lr3e-3_s{100,101,102}`
-  (reused).
-- New runs: 552 (36 pretrained arms x 15 runs + baseline x 12 runs at Y<100;
-  3 baseline Y=100 seeds reused).
-- Naming: `ft_{arm}_Y{Y}_s{seed}` where `arm` is `base`,
-  `X{X}_tau{T}_vs{0p1|0p5}`, or `cos_X{X}_tau{T}_vs{0p1|0p5}`.
-  All pretrained arms pass `--pretrained-ckpt
+- Immediate sweep (non-cosine pretrained arms deferred per 22-20 HKT): for each
+  Y in {100, 80, 60, 40, 20}, 19 arms (18 cosine-lr pretrained + baseline) x 3
+  seeds = 57 runs. Baseline Y=100 seeds 100/101/102 map to existing
+  `logs/trajcast_md17/R2_bs128_lr3e-3_s{100,101,102}` (reused).
+- New runs: 282 (18 cosine arms x 15 runs + baseline x 12 runs at Y<100;
+  3 baseline Y=100 seeds reused). Deferred: 18 constant-lr arms x 15 = 270 runs.
+- Naming: `ft_{arm}_Y{Y}_s{seed}` where `arm` is `base` or
+  `cos_X{X}_tau{T}_vs{0p1|0p5}`. Pretrained arms pass `--pretrained-ckpt
   logs/trajcast_pretrain/PT_<arm>/best_backbone.pt`.
 
 ### Phase A (GPU-utilization tuning)

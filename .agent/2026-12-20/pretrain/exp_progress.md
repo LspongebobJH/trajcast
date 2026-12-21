@@ -81,3 +81,15 @@
   Started cosine pilots at lr 1e-3 and 3e-4 (steps 1500, T_max 5000, eta_min
   1e-5) on GPUs 2-3 at 22:10 while constant-lr X20 tau2 jobs finish on GPUs
   0-1; lr 1e-4 pilot queued after ~22:23.
+- **2026-12-21 22-14 HKT**: User clarified lr candidates are exactly 1e-3 and
+  1e-4 (not intermediate) and 5000 steps confirmed. Stopped 3e-4 pilot, launched
+  1e-4 pilot; lr 1e-3 pilot finished 22:18 with best val MSE 5.942 @1500.
+- **2026-12-21 22-15 HKT**: Added complete experiment registry
+  (finished/running/to do) to `exp_report.md`.
+- **2026-12-21 22-20 HKT**: User instructed to leave finetuning of non-cosine
+  (constant-lr) pretrained arms aside for now. Immediate finetuning sweep is 19
+  arms (18 cosine + baseline) x 5 Y x 3 seeds = 285 runs (282 new, 3 baseline
+  Y=100 reused); 270 constant-lr finetuning runs deferred. Updated
+  `launch_finetune_sweep.sh` (cosine-only default; `INCLUDE_CONSTANT=1`
+  optional), `plot_results.py`, `task_finalized`, and `exp_report.md` registry.
+  Cosine pretraining sweep launches as soon as remaining jobs finish (~22:24).

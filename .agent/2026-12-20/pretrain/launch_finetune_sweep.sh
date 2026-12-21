@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Run finetuning sweep one Y at a time: all 19 arms x 3 seeds per Y on 4 GPUs.
+# Run finetuning sweep one Y at a time: cosine-pretrained arms + baseline.
+# Default: 18 cosine arms + baseline = 19 arms x 3 seeds per Y on 4 GPUs.
+# Set INCLUDE_CONSTANT=1 to also finetune the 18 constant-lr arms.
 # Y=100 baseline seeds reuse existing R2_bs128_lr3e-3_s{100,101,102} runs.
 # Usage: [YS="100 80 60 40 20"] launch_finetune_sweep.sh
 set -u
@@ -14,7 +16,11 @@ DRIVER="$QUEUE_DIR/sweep_driver.log"
 : > "$LOCK"
 
 ARMS=("base")
-for PREFIX in "" "cos_"; do
+PREFIXES=("cos_")
+if [ "${INCLUDE_CONSTANT:-0}" = "1" ]; then
+  PREFIXES=("" "cos_")
+fi
+for PREFIX in "${PREFIXES[@]}"; do
   for X in 100 60 20; do
     for TAU in 0 1 2; do
       for VS in 0.1 0.5; do
