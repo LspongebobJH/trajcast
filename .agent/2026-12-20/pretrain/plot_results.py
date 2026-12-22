@@ -500,17 +500,30 @@ def plot_metrics_vs_y_for_kind(data, outdir, prefix, kind, include_baseline=True
 
 
 def plot_metrics_vs_y_best_ade_vscale(
-    data, outdir, include_baseline=False, log_y=False
+    data,
+    outdir,
+    include_baseline=False,
+    log_y=False,
+    include_pretrain_row=False,
 ):
     """Metric-vs-Y figure with v_scale selected by best ADE per tau.
 
-    Optionally adds the no-pretraining baseline and uses a log y-axis.
+    Optionally adds the no-pretraining baseline, a pretraining-best-validation
+    loss row, and/or a log y-axis.
     """
     metrics = [
         ("ade_mean", "ade_mean", "Test ADE (lower is better)"),
         ("fde_mean", "fde_mean", "Test FDE (lower is better)"),
         ("best_val_loss", "best_val_loss", "Best validation loss (lower is better)"),
     ]
+    if include_pretrain_row:
+        metrics.append(
+            (
+                "pretrain_best_val",
+                None,
+                "Pretraining best validation loss (lower is better)",
+            )
+        )
     baseline_keys = {
         "ade_mean": ("ade_mean_valid_mean", "ade_mean_mean"),
         "fde_mean": ("fde_mean_valid_mean", "fde_mean_mean"),
@@ -519,10 +532,11 @@ def plot_metrics_vs_y_best_ade_vscale(
             "best_val_loss_mean",
         ),
     }
+    height = 10.0 if len(metrics) == 3 else 12.8
     fig, axes = plt.subplots(
         len(metrics),
         len(X_VALUES),
-        figsize=(14.0, 10.0),
+        figsize=(14.0, height),
         facecolor=SURFACE,
     )
     for row, (metric, seed_key, title) in enumerate(metrics):
@@ -582,6 +596,20 @@ def plot_metrics_vs_y_best_ade_vscale(
                     _, chosen_vs, entry = min(
                         candidates, key=lambda z: (z[0], z[1])
                     )
+                    if metric == "pretrain_best_val":
+                        chosen_arm = arm_id(x, tau, chosen_vs, "cos_")
+                        pt_summary = data["summary"]["pretrain"].get(
+                            chosen_arm
+                        )
+                        if not pt_summary:
+                            continue
+                        pt_val = pt_summary.get("best_val_loss")
+                        if pt_val is None:
+                            continue
+                        xs.append(y)
+                        ys.append(float(pt_val))
+                        errs.append(0.0)
+                        continue
                     vals = [
                         m[seed_key]
                         for m in entry.get("seeds", [])
@@ -597,17 +625,32 @@ def plot_metrics_vs_y_best_ade_vscale(
                         else 0.0
                     )
                 if xs:
-                    ax.errorbar(
-                        xs,
-                        ys,
-                        yerr=errs,
-                        color=COLORS[tau],
-                        linewidth=1.6,
-                        marker="o",
-                        markersize=4,
-                        capsize=2,
-                        label=f"τ={tau} (best-ADE v_scale)",
-                    )
+                    if metric == "pretrain_best_val":
+                        ax.plot(
+                            xs,
+                            ys,
+                            color=COLORS[tau],
+                            linewidth=1.6,
+                            marker="o",
+                            markersize=4,
+                            label=(
+                                f"τ={tau} (best-ADE v_scale)"
+                                if row == 0
+                                else None
+                            ),
+                        )
+                    else:
+                        ax.errorbar(
+                            xs,
+                            ys,
+                            yerr=errs,
+                            color=COLORS[tau],
+                            linewidth=1.6,
+                            marker="o",
+                            markersize=4,
+                            capsize=2,
+                            label=f"τ={tau} (best-ADE v_scale)",
+                        )
             if log_y:
                 ax.set_yscale("log")
             if row == 0:
@@ -833,7 +876,9 @@ def main():
                     data, args.outdir, prefix, kind, include_baseline=False
                 )
         if kind_available_in_finetune(data, "cos_"):
-            plot_metrics_vs_y_best_ade_vscale(data, args.outdir)
+            plot_metrics_vs_y_best_ade_vscale(
+                data, args.outdir, include_pretrain_row=True
+            )
             plot_metrics_vs_y_best_ade_vscale(
                 data,
                 args.outdir,
