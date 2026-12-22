@@ -11,9 +11,9 @@ Outputs in .agent/2026-12-20/pretrain/figs/:
   (other scheduler kinds are drawn if their finetuning runs exist).
 - pretrain_val_mse.png: pretraining validation MSE (total) vs steps
   (3x3 panels: rows X, columns tau; v_scale colors, scheduler line styles).
-- val_loss_Y{Y}_baseline_only.png and
-  finetune_metrics_vs_Y_{constant,cosine}_baseline_only.png: copies without
-  pretrained curves (baseline only).
+- val_loss_Y{Y}_no_baseline.png and
+  finetune_metrics_vs_Y_{constant,cosine}_no_baseline.png: copies without the
+  baseline curve (pretrained curves only).
 - results.json: all curves, metrics and summary tables.
 """
 
@@ -314,22 +314,19 @@ def kind_available_in_finetune(data, prefix):
     return False
 
 
-def plot_val_loss_per_y(data, outdir, baseline_only=False):
+def plot_val_loss_per_y(data, outdir, include_baseline=True):
     paths = []
     for y in Y_VALUES:
         y_data = data["finetune"].get(str(y), {})
         if not y_data:
             continue
-        if baseline_only:
-            kinds = [("", "baseline")]
-        else:
-            kinds = [
-                (prefix, kind)
-                for prefix, kind in ARM_KINDS
-                if kind_available_in_finetune(data, prefix)
-            ]
-            if not kinds:
-                kinds = [ARM_KINDS[0]]
+        kinds = [
+            (prefix, kind)
+            for prefix, kind in ARM_KINDS
+            if kind_available_in_finetune(data, prefix)
+        ]
+        if not kinds:
+            kinds = [ARM_KINDS[0]]
         fig, axes = plt.subplots(
             len(kinds),
             3,
@@ -343,7 +340,7 @@ def plot_val_loss_per_y(data, outdir, baseline_only=False):
                 ax = axes[row][col]
                 style_axes(ax)
                 base = y_data.get(BASE_ARM)
-                if base:
+                if include_baseline and base:
                     s = base["summary"]
                     ax.plot(
                         s["steps"],
@@ -353,31 +350,29 @@ def plot_val_loss_per_y(data, outdir, baseline_only=False):
                         label="Baseline (no pretraining)",
                         zorder=5,
                     )
-                if not baseline_only:
-                    for tau in TAU_VALUES:
-                        for vs in VS_VALUES:
-                            arm = arm_id(x, tau, vs, prefix)
-                            entry = y_data.get(arm)
-                            if not entry:
-                                continue
-                            s = entry["summary"]
-                            ax.plot(
-                                s["steps"],
-                                s["val_loss_mean"],
-                                color=COLORS[tau],
-                                linestyle=VS_STYLE[vs],
-                                linewidth=1.5,
-                                label=arm_label(x, tau, vs),
-                            )
+                for tau in TAU_VALUES:
+                    for vs in VS_VALUES:
+                        arm = arm_id(x, tau, vs, prefix)
+                        entry = y_data.get(arm)
+                        if not entry:
+                            continue
+                        s = entry["summary"]
+                        ax.plot(
+                            s["steps"],
+                            s["val_loss_mean"],
+                            color=COLORS[tau],
+                            linestyle=VS_STYLE[vs],
+                            linewidth=1.5,
+                            label=arm_label(x, tau, vs),
+                        )
                 if row == 0:
                     ax.set_title(f"X = {x}%", color=INK, fontsize=10)
                 if col == 0:
-                    ylabel = (
-                        "Baseline\nvalidation loss (MSE)"
-                        if baseline_only
-                        else f"{kind} LR\nvalidation loss (MSE)"
+                    ax.set_ylabel(
+                        f"{kind} LR\nvalidation loss (MSE)",
+                        color=INK2,
+                        fontsize=8,
                     )
-                    ax.set_ylabel(ylabel, color=INK2, fontsize=8)
                 if row == len(kinds) - 1:
                     ax.set_xlabel(
                         "Finetuning optimizer steps", color=INK2, fontsize=8
@@ -386,11 +381,11 @@ def plot_val_loss_per_y(data, outdir, baseline_only=False):
                 frameon=False, fontsize=6.5, labelcolor=INK2
             )
         title = f"Finetuning validation loss vs steps (Y = {y}% training clips)"
-        if baseline_only:
-            title += " - baseline only"
+        if not include_baseline:
+            title += " - no baseline"
         fig.suptitle(title, color=INK, fontsize=11)
         fig.tight_layout()
-        suffix = "_baseline_only" if baseline_only else ""
+        suffix = "" if include_baseline else "_no_baseline"
         path = os.path.join(outdir, f"val_loss_Y{y}{suffix}.png")
         fig.savefig(path, dpi=160, facecolor=SURFACE)
         plt.close(fig)
@@ -398,7 +393,7 @@ def plot_val_loss_per_y(data, outdir, baseline_only=False):
     return paths
 
 
-def plot_metrics_vs_y_for_kind(data, outdir, prefix, kind, baseline_only=False):
+def plot_metrics_vs_y_for_kind(data, outdir, prefix, kind, include_baseline=True):
     metrics = [
         ("ade_mean", "Test ADE (lower is better)"),
         ("fde_mean", "Test FDE (lower is better)"),
@@ -425,7 +420,7 @@ def plot_metrics_vs_y_for_kind(data, outdir, prefix, kind, baseline_only=False):
                     elif metric in s:
                         base_xs.append(y)
                         base_ys.append(s[metric])
-            if base_xs:
+            if include_baseline and base_xs:
                 ax.plot(
                     base_xs,
                     base_ys,
@@ -436,43 +431,42 @@ def plot_metrics_vs_y_for_kind(data, outdir, prefix, kind, baseline_only=False):
                     label="Baseline (no pretraining)",
                     zorder=5,
                 )
-            if not baseline_only:
-                for tau in TAU_VALUES:
-                    for vs in VS_VALUES:
-                        arm = arm_id(x, tau, vs, prefix)
-                        xs, ys, errs = [], [], []
-                        for y in sorted(Y_VALUES):
-                            entry = data["finetune"].get(str(y), {}).get(arm)
-                            if entry:
-                                s = entry["summary"]
-                                if f"{metric}_valid_mean" in s:
-                                    xs.append(y)
-                                    ys.append(s[f"{metric}_valid_mean"])
-                                    errs.append(
-                                        s.get(f"{metric}_valid_std", 0.0)
+            for tau in TAU_VALUES:
+                for vs in VS_VALUES:
+                    arm = arm_id(x, tau, vs, prefix)
+                    xs, ys, errs = [], [], []
+                    for y in sorted(Y_VALUES):
+                        entry = data["finetune"].get(str(y), {}).get(arm)
+                        if entry:
+                            s = entry["summary"]
+                            if f"{metric}_valid_mean" in s:
+                                xs.append(y)
+                                ys.append(s[f"{metric}_valid_mean"])
+                                errs.append(
+                                    s.get(f"{metric}_valid_std", 0.0)
+                                )
+                            elif metric in s:
+                                xs.append(y)
+                                ys.append(s[metric])
+                                errs.append(
+                                    s.get(
+                                        metric.replace("_mean", "_std"),
+                                        0.0,
                                     )
-                                elif metric in s:
-                                    xs.append(y)
-                                    ys.append(s[metric])
-                                    errs.append(
-                                        s.get(
-                                            metric.replace("_mean", "_std"),
-                                            0.0,
-                                        )
-                                    )
-                        if xs:
-                            ax.errorbar(
-                                xs,
-                                ys,
-                                yerr=errs,
-                                color=COLORS[tau],
-                                linestyle=VS_STYLE[vs],
-                                linewidth=1.4,
-                                marker="o",
-                                markersize=3,
-                                capsize=2,
-                                label=arm_label(x, tau, vs),
-                            )
+                                )
+                    if xs:
+                        ax.errorbar(
+                            xs,
+                            ys,
+                            yerr=errs,
+                            color=COLORS[tau],
+                            linestyle=VS_STYLE[vs],
+                            linewidth=1.4,
+                            marker="o",
+                            markersize=3,
+                            capsize=2,
+                            label=arm_label(x, tau, vs),
+                        )
             if row == 0:
                 ax.set_title(f"X = {x}%", color=INK, fontsize=10)
             if col == 0:
@@ -494,14 +488,11 @@ def plot_metrics_vs_y_for_kind(data, outdir, prefix, kind, baseline_only=False):
         bbox_to_anchor=(0.5, -0.01),
     )
     title = f"Finetuning test metrics vs training-data fraction Y ({kind} LR)"
-    if baseline_only:
-        title = (
-            "Finetuning test metrics vs training-data fraction Y "
-            "(baseline only, no pretraining)"
-        )
+    if not include_baseline:
+        title += " - no baseline"
     fig.suptitle(title, color=INK, fontsize=11)
     fig.tight_layout(rect=(0, 0.06, 1, 0.97))
-    suffix = "_baseline_only" if baseline_only else ""
+    suffix = "" if include_baseline else "_no_baseline"
     path = os.path.join(outdir, f"finetune_metrics_vs_Y_{kind}{suffix}.png")
     fig.savefig(path, dpi=160, facecolor=SURFACE)
     plt.close(fig)
@@ -683,12 +674,12 @@ def main():
     data = collect_all()
     if not args.no_plots:
         plot_val_loss_per_y(data, args.outdir)
-        plot_val_loss_per_y(data, args.outdir, baseline_only=True)
+        plot_val_loss_per_y(data, args.outdir, include_baseline=False)
         for prefix, kind in ARM_KINDS:
             if kind_available_in_finetune(data, prefix):
                 plot_metrics_vs_y_for_kind(data, args.outdir, prefix, kind)
                 plot_metrics_vs_y_for_kind(
-                    data, args.outdir, prefix, kind, baseline_only=True
+                    data, args.outdir, prefix, kind, include_baseline=False
                 )
         if any(
             kind_available_in_finetune(data, prefix)
