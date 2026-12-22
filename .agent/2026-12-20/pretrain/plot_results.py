@@ -499,6 +499,109 @@ def plot_metrics_vs_y_for_kind(data, outdir, prefix, kind, include_baseline=True
     return path
 
 
+def plot_metrics_vs_y_best_ade_vscale(data, outdir):
+    """No-baseline metric-vs-Y figure with v_scale selected by best ADE per tau."""
+    metrics = [
+        ("ade_mean", "ade_mean", "Test ADE (lower is better)"),
+        ("fde_mean", "fde_mean", "Test FDE (lower is better)"),
+        ("best_val_loss", "best_val_loss", "Best validation loss (lower is better)"),
+    ]
+    fig, axes = plt.subplots(
+        len(metrics),
+        len(X_VALUES),
+        figsize=(14.0, 10.0),
+        facecolor=SURFACE,
+    )
+    for row, (metric, seed_key, title) in enumerate(metrics):
+        for col, x in enumerate(X_VALUES):
+            ax = axes[row][col]
+            style_axes(ax)
+            for tau in TAU_VALUES:
+                xs, ys, errs = [], [], []
+                for y in sorted(Y_VALUES):
+                    y_data = data["finetune"].get(str(y), {})
+                    candidates = []
+                    for vs in VS_VALUES:
+                        entry = y_data.get(arm_id(x, tau, vs, "cos_"))
+                        if not entry:
+                            continue
+                        ade_vals = [
+                            m["ade_mean"]
+                            for m in entry.get("seeds", [])
+                            if m.get("ade_mean") is not None
+                        ]
+                        if not ade_vals:
+                            continue
+                        candidates.append(
+                            (float(np.mean(ade_vals)), vs, entry)
+                        )
+                    if not candidates:
+                        continue
+                    _, chosen_vs, entry = min(
+                        candidates, key=lambda z: (z[0], z[1])
+                    )
+                    vals = [
+                        m[seed_key]
+                        for m in entry.get("seeds", [])
+                        if m.get(seed_key) is not None
+                    ]
+                    if not vals:
+                        continue
+                    xs.append(y)
+                    ys.append(float(np.mean(vals)))
+                    errs.append(
+                        float(np.std(vals, ddof=1))
+                        if len(vals) > 1
+                        else 0.0
+                    )
+                if xs:
+                    ax.errorbar(
+                        xs,
+                        ys,
+                        yerr=errs,
+                        color=COLORS[tau],
+                        linewidth=1.6,
+                        marker="o",
+                        markersize=4,
+                        capsize=2,
+                        label=f"τ={tau} (best-ADE v_scale)",
+                    )
+            if row == 0:
+                ax.set_title(f"X = {x}%", color=INK, fontsize=10)
+            if col == 0:
+                ax.set_ylabel(title, color=INK2, fontsize=8)
+            if row == len(metrics) - 1:
+                ax.set_xlabel(
+                    "Finetuning data fraction Y (%)", color=INK2, fontsize=8
+                )
+                ax.set_xticks(sorted(Y_VALUES))
+    handles, labels = axes[0][0].get_legend_handles_labels()
+    fig.legend(
+        handles,
+        labels,
+        frameon=False,
+        fontsize=8,
+        labelcolor=INK2,
+        ncol=3,
+        loc="lower center",
+        bbox_to_anchor=(0.5, -0.01),
+    )
+    fig.suptitle(
+        "Finetuning test metrics vs Y (cosine LR, no baseline; "
+        "v_scale selected by best ADE per τ)",
+        color=INK,
+        fontsize=11,
+    )
+    fig.tight_layout(rect=(0, 0.05, 1, 0.97))
+    path = os.path.join(
+        outdir,
+        "finetune_metrics_vs_Y_cosine_no_baseline_best_ade_vscale.png",
+    )
+    fig.savefig(path, dpi=160, facecolor=SURFACE)
+    plt.close(fig)
+    return path
+
+
 def plot_metrics_vs_y_best(data, outdir):
     metrics = [
         ("ade_mean", "Test ADE (lower is better)"),
@@ -681,6 +784,8 @@ def main():
                 plot_metrics_vs_y_for_kind(
                     data, args.outdir, prefix, kind, include_baseline=False
                 )
+        if kind_available_in_finetune(data, "cos_"):
+            plot_metrics_vs_y_best_ade_vscale(data, args.outdir)
         if any(
             kind_available_in_finetune(data, prefix)
             for prefix, _ in ARM_KINDS
