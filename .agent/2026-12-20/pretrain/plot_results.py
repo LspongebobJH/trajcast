@@ -477,21 +477,24 @@ def plot_metrics_vs_y_for_kind(data, outdir, prefix, kind, include_baseline=True
                 )
                 ax.set_xticks(sorted(Y_VALUES))
     handles, labels = axes[0][0].get_legend_handles_labels()
+    ncol = 4
+    n_legend_rows = max(1, math.ceil(len(handles) / ncol))
+    bottom = 0.055 + 0.05 * (n_legend_rows - 1)
     fig.legend(
         handles,
         labels,
         frameon=False,
         fontsize=7,
         labelcolor=INK2,
-        ncol=4,
+        ncol=ncol,
         loc="lower center",
-        bbox_to_anchor=(0.5, -0.01),
+        bbox_to_anchor=(0.5, 0.01),
     )
     title = f"Finetuning test metrics vs training-data fraction Y ({kind} LR)"
     if not include_baseline:
         title += " - no baseline"
     fig.suptitle(title, color=INK, fontsize=11)
-    fig.tight_layout(rect=(0, 0.06, 1, 0.97))
+    fig.tight_layout(rect=(0, bottom, 1, 0.97))
     suffix = "" if include_baseline else "_no_baseline"
     path = os.path.join(outdir, f"finetune_metrics_vs_Y_{kind}{suffix}.png")
     fig.savefig(path, dpi=160, facecolor=SURFACE)
@@ -692,7 +695,7 @@ def plot_metrics_vs_y_best_ade_vscale(
         labelcolor=INK2,
         ncol=4 if include_baseline else 3,
         loc="lower center",
-        bbox_to_anchor=(0.5, -0.01),
+        bbox_to_anchor=(0.5, 0.01),
     )
     base_title = "Finetuning test metrics vs Y (cosine LR, "
     base_title += "with baseline" if include_baseline else "no baseline"
@@ -701,7 +704,7 @@ def plot_metrics_vs_y_best_ade_vscale(
         base_title += "; log y"
     base_title += ")"
     fig.suptitle(base_title, color=INK, fontsize=11)
-    fig.tight_layout(rect=(0, 0.05, 1, 0.97))
+    fig.tight_layout(rect=(0, 0.06, 1, 0.97))
     suffix = "_with_baseline" if include_baseline else "_no_baseline"
     if log_y:
         suffix += "_log"
@@ -809,22 +812,25 @@ def plot_metrics_vs_y_best(data, outdir):
                 )
                 ax.set_xticks(sorted(Y_VALUES))
     handles, labels = axes[0][0].get_legend_handles_labels()
+    ncol = 3
+    n_legend_rows = max(1, math.ceil(len(handles) / ncol))
+    bottom = 0.055 + 0.05 * (n_legend_rows - 1)
     fig.legend(
         handles,
         labels,
         frameon=False,
         fontsize=7,
         labelcolor=INK2,
-        ncol=3,
+        ncol=ncol,
         loc="lower center",
-        bbox_to_anchor=(0.5, -0.01),
+        bbox_to_anchor=(0.5, 0.01),
     )
     fig.suptitle(
         "Finetuning test metrics vs Y: best cosine-lr arm per X vs baseline (non-exploded seeds)",
         color=INK,
         fontsize=11,
     )
-    fig.tight_layout(rect=(0, 0.05, 1, 0.97))
+    fig.tight_layout(rect=(0, bottom, 1, 0.97))
     path = os.path.join(outdir, "finetune_metrics_vs_Y.png")
     fig.savefig(path, dpi=160, facecolor=SURFACE)
     plt.close(fig)
