@@ -501,6 +501,13 @@ seed 100, per-signal train/val MSE logged.
 | cos_X20_tau0_vs0p5 | 0.09097 ± 0.00096 | 0.13751 ± 0.00180 | 0.04837 |
 | base | 0.36470 ± 0.44155 | 0.91235 ± 1.29992 | 0.08908 |
 
+
+**Y=40 baseline caveat**: `ft_base_Y40_s100` had 8/1000 exploded rollout
+windows (max coordinate 5173 Å, ADE 0.8745 / FDE 2.4133) despite normal finite
+validation loss, inflating the raw baseline mean±std; the other two baseline
+seeds are normal (ADE 0.1022/0.1174, FDE 0.1498/0.1739) and no cosine arm had
+exploded windows. See `emails/2026-12-22/baseline-y40-explosion.md`.
+
 To be filled as the Y=20 sweep finishes.
 
 ## Figures and explanations

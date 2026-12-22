@@ -103,6 +103,7 @@
   best val MSE range 0.9974 (`X100_tau2_vs0.5`) to 1.7422 (`X20_tau2_vs0.5`).
   Updated exp_report registry (all cosine rows DONE with values) and marked the
   cosine checklist item complete.
+- **2026-12-22 08-35 HKT**: Y=40 finetuning evals complete (57/57) with one baseline seed anomaly: `ft_base_Y40_s100` has 8/1000 exploded test windows (max coord 5173 Å, ADE 0.8745) though validation was finite; other baseline seeds normal (ADE 0.102/0.117). Recorded in email `emails/2026-12-22/baseline-y40-explosion.md`; no cosine arm exploded at any Y. Y=20 running.
 - **2026-12-22 08-33 HKT**: Y=40 finetuning COMPLETE (57 new runs, 0 failed,
   0 NaN/exploded); best `cos_X60_tau0_vs0p5` ADE 0.07189±0.00044 / FDE 0.10918±0.00063;
   baseline ADE 0.36470 / FDE 0.91235. Y=20 started 08:30 HKT.
