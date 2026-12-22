@@ -592,11 +592,11 @@ All planned Y values (100, 80, 60, 40, 20) are complete.
 
 ### Best-v_scale tables by X and Y
 
-Each table is one (X, Y) combination from the cosine-pretraining sweep, with the no-pretraining baseline added as the last column. For each (X, Y, τ), v_scale is selected once as the value with the lower final valid loss among v_scale = 0.1 and 0.5, and that same arm supplies all three reported metrics (mean over seeds 100/101/102). "final valid loss" is the validation MSE at the last finetuning epoch; ADE/FDE are test metrics. All values are lower-is-better. Baseline ADE/FDE use non-exploded seeds (2 valid seeds at Y=40, 1 at Y=20; raw 3-seed means are in the Y=40/Y=20 tables above); baseline final valid loss is the 3-seed mean.
+Each table is one (X, Y) combination from the cosine-pretraining sweep, with the no-pretraining baseline added as the last column. For each (X, Y, τ), v_scale is selected once as the value with the lower final valid loss among v_scale = 0.1 and 0.5, and that same arm supplies all three reported metrics (mean over seeds 100/101/102). "final valid loss" is the validation MSE at the last finetuning epoch; ADE/FDE are test metrics. All values are lower-is-better. Underlined τ headers mark the lowest ADE in each table. Baseline ADE/FDE use non-exploded seeds (2 valid seeds at Y=40, 1 at Y=20; raw 3-seed means are in the Y=40/Y=20 tables above); baseline final valid loss is the 3-seed mean.
 
 #### X=100%, Y=100%
 
-| $\tau$ | 0 | 1 | 2 | baseline (no pretraining) |
+| $\tau$ | 0 | 1 | <u>2</u> | baseline (no pretraining) |
 |---|---|---|---|---|
 | final valid loss | 0.02218 | 0.02236 | 0.02093 | 0.02442 |
 | ADE | 0.06147 | 0.05775 | 0.05381 | 0.05985 |
@@ -604,7 +604,7 @@ Each table is one (X, Y) combination from the cosine-pretraining sweep, with the
 
 #### X=60%, Y=100%
 
-| $\tau$ | 0 | 1 | 2 | baseline (no pretraining) |
+| $\tau$ | <u>0</u> | 1 | 2 | baseline (no pretraining) |
 |---|---|---|---|---|
 | final valid loss | 0.01936 | 0.02336 | 0.02173 | 0.02442 |
 | ADE | 0.05683 | 0.06414 | 0.05912 | 0.05985 |
@@ -612,7 +612,7 @@ Each table is one (X, Y) combination from the cosine-pretraining sweep, with the
 
 #### X=20%, Y=100%
 
-| $\tau$ | 0 | 1 | 2 | baseline (no pretraining) |
+| $\tau$ | 0 | 1 | <u>2</u> | baseline (no pretraining) |
 |---|---|---|---|---|
 | final valid loss | 0.02305 | 0.02397 | 0.02318 | 0.02442 |
 | ADE | 0.06245 | 0.06568 | 0.05792 | 0.05985 |
@@ -620,7 +620,7 @@ Each table is one (X, Y) combination from the cosine-pretraining sweep, with the
 
 #### X=100%, Y=80%
 
-| $\tau$ | 0 | 1 | 2 | baseline (no pretraining) |
+| $\tau$ | 0 | 1 | <u>2</u> | baseline (no pretraining) |
 |---|---|---|---|---|
 | final valid loss | 0.02492 | 0.02527 | 0.02379 | 0.03381 |
 | ADE | 0.06513 | 0.06747 | 0.05842 | 0.07037 |
@@ -628,7 +628,7 @@ Each table is one (X, Y) combination from the cosine-pretraining sweep, with the
 
 #### X=60%, Y=80%
 
-| $\tau$ | 0 | 1 | 2 | baseline (no pretraining) |
+| $\tau$ | <u>0</u> | 1 | 2 | baseline (no pretraining) |
 |---|---|---|---|---|
 | final valid loss | 0.02147 | 0.02653 | 0.02449 | 0.03381 |
 | ADE | 0.05732 | 0.06394 | 0.06075 | 0.07037 |
@@ -636,7 +636,7 @@ Each table is one (X, Y) combination from the cosine-pretraining sweep, with the
 
 #### X=20%, Y=80%
 
-| $\tau$ | 0 | 1 | 2 | baseline (no pretraining) |
+| $\tau$ | 0 | 1 | <u>2</u> | baseline (no pretraining) |
 |---|---|---|---|---|
 | final valid loss | 0.02684 | 0.02715 | 0.02688 | 0.03381 |
 | ADE | 0.06700 | 0.06690 | 0.06382 | 0.07037 |
@@ -644,7 +644,7 @@ Each table is one (X, Y) combination from the cosine-pretraining sweep, with the
 
 #### X=100%, Y=60%
 
-| $\tau$ | 0 | 1 | 2 | baseline (no pretraining) |
+| $\tau$ | 0 | 1 | <u>2</u> | baseline (no pretraining) |
 |---|---|---|---|---|
 | final valid loss | 0.03010 | 0.02998 | 0.02832 | 0.04946 |
 | ADE | 0.06970 | 0.07457 | 0.06630 | 0.08473 |
@@ -652,7 +652,7 @@ Each table is one (X, Y) combination from the cosine-pretraining sweep, with the
 
 #### X=60%, Y=60%
 
-| $\tau$ | 0 | 1 | 2 | baseline (no pretraining) |
+| $\tau$ | <u>0</u> | 1 | 2 | baseline (no pretraining) |
 |---|---|---|---|---|
 | final valid loss | 0.02482 | 0.03258 | 0.02911 | 0.04946 |
 | ADE | 0.06135 | 0.07564 | 0.06860 | 0.08473 |
@@ -660,7 +660,7 @@ Each table is one (X, Y) combination from the cosine-pretraining sweep, with the
 
 #### X=20%, Y=60%
 
-| $\tau$ | 0 | 1 | 2 | baseline (no pretraining) |
+| $\tau$ | 0 | <u>1</u> | 2 | baseline (no pretraining) |
 |---|---|---|---|---|
 | final valid loss | 0.03212 | 0.03228 | 0.03332 | 0.04946 |
 | ADE | 0.07239 | 0.07180 | 0.07668 | 0.08473 |
@@ -668,7 +668,7 @@ Each table is one (X, Y) combination from the cosine-pretraining sweep, with the
 
 #### X=100%, Y=40%
 
-| $\tau$ | 0 | 1 | 2 | baseline (no pretraining) |
+| $\tau$ | 0 | 1 | <u>2</u> | baseline (no pretraining) |
 |---|---|---|---|---|
 | final valid loss | 0.04009 | 0.03795 | 0.03863 | 0.09021 |
 | ADE | 0.08493 | 0.08367 | 0.07884 | 0.10981 |
@@ -676,7 +676,7 @@ Each table is one (X, Y) combination from the cosine-pretraining sweep, with the
 
 #### X=60%, Y=40%
 
-| $\tau$ | 0 | 1 | 2 | baseline (no pretraining) |
+| $\tau$ | <u>0</u> | 1 | 2 | baseline (no pretraining) |
 |---|---|---|---|---|
 | final valid loss | 0.03194 | 0.04239 | 0.03877 | 0.09021 |
 | ADE | 0.07189 | 0.08590 | 0.08012 | 0.10981 |
@@ -684,7 +684,7 @@ Each table is one (X, Y) combination from the cosine-pretraining sweep, with the
 
 #### X=20%, Y=40%
 
-| $\tau$ | 0 | 1 | 2 | baseline (no pretraining) |
+| $\tau$ | 0 | <u>1</u> | 2 | baseline (no pretraining) |
 |---|---|---|---|---|
 | final valid loss | 0.04547 | 0.04314 | 0.04455 | 0.09021 |
 | ADE | 0.08397 | 0.08367 | 0.08754 | 0.10981 |
@@ -692,7 +692,7 @@ Each table is one (X, Y) combination from the cosine-pretraining sweep, with the
 
 #### X=100%, Y=20%
 
-| $\tau$ | 0 | 1 | 2 | baseline (no pretraining) |
+| $\tau$ | 0 | <u>1</u> | 2 | baseline (no pretraining) |
 |---|---|---|---|---|
 | final valid loss | 0.04614 | 0.04420 | 0.04816 | 0.21790 |
 | ADE | 0.09195 | 0.09011 | 0.09708 | 0.24045 |
@@ -700,7 +700,7 @@ Each table is one (X, Y) combination from the cosine-pretraining sweep, with the
 
 #### X=60%, Y=20%
 
-| $\tau$ | 0 | 1 | 2 | baseline (no pretraining) |
+| $\tau$ | <u>0</u> | 1 | 2 | baseline (no pretraining) |
 |---|---|---|---|---|
 | final valid loss | 0.03796 | 0.04985 | 0.04387 | 0.21790 |
 | ADE | 0.08331 | 0.09981 | 0.08696 | 0.24045 |
@@ -708,7 +708,7 @@ Each table is one (X, Y) combination from the cosine-pretraining sweep, with the
 
 #### X=20%, Y=20%
 
-| $\tau$ | 0 | 1 | 2 | baseline (no pretraining) |
+| $\tau$ | 0 | 1 | <u>2</u> | baseline (no pretraining) |
 |---|---|---|---|---|
 | final valid loss | 0.05622 | 0.05203 | 0.04844 | 0.21790 |
 | ADE | 0.09887 | 0.09703 | 0.09518 | 0.24045 |
