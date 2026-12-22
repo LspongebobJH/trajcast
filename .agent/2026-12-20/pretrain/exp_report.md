@@ -6,6 +6,14 @@ TrajCast on MD17 uracil, followed by conditional-generation finetuning.
 
 ## Current status
 
+- **2026-12-22 09-43 HKT**: FINAL REPORT COMPLETE: outputs 1 (`figs/val_loss_Y{100,80,60,40,20}.png`) and 2 (`figs/finetune_metrics_vs_Y_cosine.png`, `figs/finetune_metrics_vs_Y.png`) plus `figs/pretrain_val_mse.png`, `figs/results.json`, `report_tables.md` generated; Results summary/observations (pretraining MSE comparison, per-Y best vs baseline, convergence steps) and Figures explanations finalized. All 36 pretraining runs, 285 finetuning runs (282 new + 3 reused), emails, progress logs, and checklist complete. Final focused tests: 89 tests OK in 440.187s (exit 0); changed-module rerun 80 tests OK in 235.120s; prior full suite 298 tests with only 3 known baseline errors. `task.md` unchanged (no diff since 5edb685).
+- **2026-12-22 09-29 HKT**: ALL FINETUNING COMPLETE: 282/282 new runs DONE
+  (0 failed, 0 NaN; all cosine-arm evals 0 exploded). Baseline runs show rollout
+  instability at low Y: Y=20 seed100 1 exploded & seed102 9 exploded (max coord
+  ~2e13), Y=40 seed100 8 exploded; reported in `emails/2026-12-22/`. Best cosine
+  Y=20 arm `cos_X60_tau0_vs0.5` ADE 0.08331±0.00292 / FDE 0.12737±0.00529.
+  Results tables for all Y inserted; final figure/table generation and report
+  explanations completed below.
 - **2026-12-22 08-33 HKT**: Y=40 finetuning COMPLETE: 57 new runs DONE
   (0 failed, 0 NaN/exploded). Best arm `cos_X60_tau0_vs0p5` ADE 0.07189±0.00044 /
   FDE 0.10918±0.00063; baseline ADE 0.36470 /
@@ -61,7 +69,7 @@ TrajCast on MD17 uracil, followed by conditional-generation finetuning.
 
 ## Experiment registry (finished / running / to do)
 
-Updated 2026-12-22 08-33 HKT.
+Updated 2026-12-22 09-29 HKT.
 
 ### Benchmarks, pilots and smoke runs
 
@@ -142,7 +150,7 @@ Fixed: CosineAnnealingLR per optimizer step, T_max=5000, eta_min=1e-5, base lr=1
 | `R2_bs128_lr3e-3_s101` | base | 100 | 101 | DONE (reused) | 0.0614 | 0.0920 | existing reproduction run |
 | `R2_bs128_lr3e-3_s102` | base | 100 | 102 | DONE (reused) | 0.0602 | 0.0912 | existing reproduction run |
 
-### Finetuning — planned/running runs (282 new; one Y at a time; Y=100/80/60/40 done, Y=20 running)
+### Finetuning — runs (282 new + 3 reused baseline; one Y at a time; all Y (100/80/60/40/20) DONE)
 
 Immediate sweep uses 19 arms (18 cosine-lr pretrained + baseline) x 3 seeds per Y; baseline Y=100 seeds reuse the finished runs above. `--pretrained-ckpt` column gives the best-backbone path for pretrained arms (none for baseline).
 
@@ -246,25 +254,25 @@ Immediate sweep uses 19 arms (18 cosine-lr pretrained + baseline) x 3 seeds per 
 
 | arm | pretrained checkpoint | exp names (seeds 100,101,102) | status |
 |---|---|---|---|
-| base | - | `ft_base_Y20_s100/101/102` | PLANNED |
-| cos_X100_tau0_vs0p1 | `logs/trajcast_pretrain/PT_cos_X100_tau0_vs0p1/best_backbone.pt` | `ft_cos_X100_tau0_vs0p1_Y20_s100/101/102` | PLANNED |
-| cos_X100_tau0_vs0p5 | `logs/trajcast_pretrain/PT_cos_X100_tau0_vs0p5/best_backbone.pt` | `ft_cos_X100_tau0_vs0p5_Y20_s100/101/102` | PLANNED |
-| cos_X100_tau1_vs0p1 | `logs/trajcast_pretrain/PT_cos_X100_tau1_vs0p1/best_backbone.pt` | `ft_cos_X100_tau1_vs0p1_Y20_s100/101/102` | PLANNED |
-| cos_X100_tau1_vs0p5 | `logs/trajcast_pretrain/PT_cos_X100_tau1_vs0p5/best_backbone.pt` | `ft_cos_X100_tau1_vs0p5_Y20_s100/101/102` | PLANNED |
-| cos_X100_tau2_vs0p1 | `logs/trajcast_pretrain/PT_cos_X100_tau2_vs0p1/best_backbone.pt` | `ft_cos_X100_tau2_vs0p1_Y20_s100/101/102` | PLANNED |
-| cos_X100_tau2_vs0p5 | `logs/trajcast_pretrain/PT_cos_X100_tau2_vs0p5/best_backbone.pt` | `ft_cos_X100_tau2_vs0p5_Y20_s100/101/102` | PLANNED |
-| cos_X60_tau0_vs0p1 | `logs/trajcast_pretrain/PT_cos_X60_tau0_vs0p1/best_backbone.pt` | `ft_cos_X60_tau0_vs0p1_Y20_s100/101/102` | PLANNED |
-| cos_X60_tau0_vs0p5 | `logs/trajcast_pretrain/PT_cos_X60_tau0_vs0p5/best_backbone.pt` | `ft_cos_X60_tau0_vs0p5_Y20_s100/101/102` | PLANNED |
-| cos_X60_tau1_vs0p1 | `logs/trajcast_pretrain/PT_cos_X60_tau1_vs0p1/best_backbone.pt` | `ft_cos_X60_tau1_vs0p1_Y20_s100/101/102` | PLANNED |
-| cos_X60_tau1_vs0p5 | `logs/trajcast_pretrain/PT_cos_X60_tau1_vs0p5/best_backbone.pt` | `ft_cos_X60_tau1_vs0p5_Y20_s100/101/102` | PLANNED |
-| cos_X60_tau2_vs0p1 | `logs/trajcast_pretrain/PT_cos_X60_tau2_vs0p1/best_backbone.pt` | `ft_cos_X60_tau2_vs0p1_Y20_s100/101/102` | PLANNED |
-| cos_X60_tau2_vs0p5 | `logs/trajcast_pretrain/PT_cos_X60_tau2_vs0p5/best_backbone.pt` | `ft_cos_X60_tau2_vs0p5_Y20_s100/101/102` | PLANNED |
-| cos_X20_tau0_vs0p1 | `logs/trajcast_pretrain/PT_cos_X20_tau0_vs0p1/best_backbone.pt` | `ft_cos_X20_tau0_vs0p1_Y20_s100/101/102` | PLANNED |
-| cos_X20_tau0_vs0p5 | `logs/trajcast_pretrain/PT_cos_X20_tau0_vs0p5/best_backbone.pt` | `ft_cos_X20_tau0_vs0p5_Y20_s100/101/102` | PLANNED |
-| cos_X20_tau1_vs0p1 | `logs/trajcast_pretrain/PT_cos_X20_tau1_vs0p1/best_backbone.pt` | `ft_cos_X20_tau1_vs0p1_Y20_s100/101/102` | PLANNED |
-| cos_X20_tau1_vs0p5 | `logs/trajcast_pretrain/PT_cos_X20_tau1_vs0p5/best_backbone.pt` | `ft_cos_X20_tau1_vs0p5_Y20_s100/101/102` | PLANNED |
-| cos_X20_tau2_vs0p1 | `logs/trajcast_pretrain/PT_cos_X20_tau2_vs0p1/best_backbone.pt` | `ft_cos_X20_tau2_vs0p1_Y20_s100/101/102` | PLANNED |
-| cos_X20_tau2_vs0p5 | `logs/trajcast_pretrain/PT_cos_X20_tau2_vs0p5/best_backbone.pt` | `ft_cos_X20_tau2_vs0p5_Y20_s100/101/102` | PLANNED |
+| base | - | `ft_base_Y20_s100/101/102` | DONE |
+| cos_X100_tau0_vs0p1 | `logs/trajcast_pretrain/PT_cos_X100_tau0_vs0p1/best_backbone.pt` | `ft_cos_X100_tau0_vs0p1_Y20_s100/101/102` | DONE |
+| cos_X100_tau0_vs0p5 | `logs/trajcast_pretrain/PT_cos_X100_tau0_vs0p5/best_backbone.pt` | `ft_cos_X100_tau0_vs0p5_Y20_s100/101/102` | DONE |
+| cos_X100_tau1_vs0p1 | `logs/trajcast_pretrain/PT_cos_X100_tau1_vs0p1/best_backbone.pt` | `ft_cos_X100_tau1_vs0p1_Y20_s100/101/102` | DONE |
+| cos_X100_tau1_vs0p5 | `logs/trajcast_pretrain/PT_cos_X100_tau1_vs0p5/best_backbone.pt` | `ft_cos_X100_tau1_vs0p5_Y20_s100/101/102` | DONE |
+| cos_X100_tau2_vs0p1 | `logs/trajcast_pretrain/PT_cos_X100_tau2_vs0p1/best_backbone.pt` | `ft_cos_X100_tau2_vs0p1_Y20_s100/101/102` | DONE |
+| cos_X100_tau2_vs0p5 | `logs/trajcast_pretrain/PT_cos_X100_tau2_vs0p5/best_backbone.pt` | `ft_cos_X100_tau2_vs0p5_Y20_s100/101/102` | DONE |
+| cos_X60_tau0_vs0p1 | `logs/trajcast_pretrain/PT_cos_X60_tau0_vs0p1/best_backbone.pt` | `ft_cos_X60_tau0_vs0p1_Y20_s100/101/102` | DONE |
+| cos_X60_tau0_vs0p5 | `logs/trajcast_pretrain/PT_cos_X60_tau0_vs0p5/best_backbone.pt` | `ft_cos_X60_tau0_vs0p5_Y20_s100/101/102` | DONE |
+| cos_X60_tau1_vs0p1 | `logs/trajcast_pretrain/PT_cos_X60_tau1_vs0p1/best_backbone.pt` | `ft_cos_X60_tau1_vs0p1_Y20_s100/101/102` | DONE |
+| cos_X60_tau1_vs0p5 | `logs/trajcast_pretrain/PT_cos_X60_tau1_vs0p5/best_backbone.pt` | `ft_cos_X60_tau1_vs0p5_Y20_s100/101/102` | DONE |
+| cos_X60_tau2_vs0p1 | `logs/trajcast_pretrain/PT_cos_X60_tau2_vs0p1/best_backbone.pt` | `ft_cos_X60_tau2_vs0p1_Y20_s100/101/102` | DONE |
+| cos_X60_tau2_vs0p5 | `logs/trajcast_pretrain/PT_cos_X60_tau2_vs0p5/best_backbone.pt` | `ft_cos_X60_tau2_vs0p5_Y20_s100/101/102` | DONE |
+| cos_X20_tau0_vs0p1 | `logs/trajcast_pretrain/PT_cos_X20_tau0_vs0p1/best_backbone.pt` | `ft_cos_X20_tau0_vs0p1_Y20_s100/101/102` | DONE |
+| cos_X20_tau0_vs0p5 | `logs/trajcast_pretrain/PT_cos_X20_tau0_vs0p5/best_backbone.pt` | `ft_cos_X20_tau0_vs0p5_Y20_s100/101/102` | DONE |
+| cos_X20_tau1_vs0p1 | `logs/trajcast_pretrain/PT_cos_X20_tau1_vs0p1/best_backbone.pt` | `ft_cos_X20_tau1_vs0p1_Y20_s100/101/102` | DONE |
+| cos_X20_tau1_vs0p5 | `logs/trajcast_pretrain/PT_cos_X20_tau1_vs0p5/best_backbone.pt` | `ft_cos_X20_tau1_vs0p5_Y20_s100/101/102` | DONE |
+| cos_X20_tau2_vs0p1 | `logs/trajcast_pretrain/PT_cos_X20_tau2_vs0p1/best_backbone.pt` | `ft_cos_X20_tau2_vs0p1_Y20_s100/101/102` | DONE |
+| cos_X20_tau2_vs0p5 | `logs/trajcast_pretrain/PT_cos_X20_tau2_vs0p5/best_backbone.pt` | `ft_cos_X20_tau2_vs0p5_Y20_s100/101/102` | DONE |
 
 ### Finetuning — deferred (constant-lr pretrained arms, 270 runs)
 
@@ -402,6 +410,47 @@ seed 100, per-signal train/val MSE logged.
 
 ## Results
 
+### Summary and observations
+
+- **Pretraining metrics** (36 runs): constant-lr (lr=1e-2, 4000 steps) best val
+  MSE 0.4448–0.6348 (mean 0.5055); cosine-lr (initial lr=1e-3, T_max=5000, 5000
+  steps) best val MSE 0.9974–1.7422 (mean 1.3231; higher/worse than constant-lr
+  at these settings); full per-arm + per-signal
+  values in `report_tables.md`. Edge-vector MSE dominates the total (cosine arms
+  0.64–1.33, constant arms 0.17–0.27); edge-length and angle terms are small
+  (~0.03–0.24). Occasional training-loss spikes (mainly v_scale=0.5) come from
+  extreme random pseudo-velocity samples; validation stayed finite and best
+  checkpoints chosen by val MSE are finite.
+- **Finetuning** (immediate sweep: 18 cosine arms + baseline, 5 Y x 3 seeds):
+
+| Y | baseline ADE/FDE (valid seeds) | best cosine arm | best ADE / FDE | arms beating baseline ADE |
+|---|---|---|---|---|
+| 100 | 0.05985 / 0.09038 (3 valid) | `cos_X100_tau2_vs0p5` | 0.05381 / 0.08267 | 7/18 |
+| 80 | 0.07037 / 0.10582 (3 valid) | `cos_X60_tau0_vs0p5` | 0.05732 / 0.08985 | 17/18 |
+| 60 | 0.08473 / 0.12527 (3 valid) | `cos_X60_tau0_vs0p5` | 0.06135 / 0.09510 | 18/18 |
+| 40 | 0.10981 / 0.16187 (2 valid) | `cos_X60_tau0_vs0p5` | 0.07189 / 0.10918 | 18/18 |
+| 20 | 0.24045 / 0.37562 (1 valid) | `cos_X60_tau0_vs0p5` | 0.08331 / 0.12737 | 18/18 |
+
+  Baseline "valid seeds" exclude exploded rollouts (Y40 seed100; Y20 seeds100/102,
+  see caveats below); raw table values below include all seeds.
+- **Observations**:
+  1. Cosine pretraining helps finetuning at every Y, with larger gains as
+     finetuning data decreases (best ADE reduction vs valid baseline: ~10% at
+     Y=100, ~19% Y=80, ~28% Y=60, ~35% Y=40, ~65% Y=20), and stabilizes
+     low-Y training (all 54 cosine Y=20 evals had 0 exploded windows vs 2/3
+     baseline seeds unstable).
+  2. Best pretraining MSE does not always mean best finetuning: the lowest
+     cosine pretrain val MSE is `cos_X100_tau2_vs0p5` (0.9974), which is best at
+     Y=100, but `cos_X60_tau0_vs0p5` (pretrain val 1.1892, worse) is best at
+     Y=80–20.
+  3. Convergence speed: every one of the 18 cosine-pretrained arms reaches a
+     seed-mean validation MSE at or below the baseline's best mean validation
+     MSE much earlier than baseline does. Baseline best step (val MSE) and
+     pretrained reach range: Y=100 2360 (0.0243) vs 520-1040 steps; Y=80 1344
+     (0.0325) vs 352-544; Y=60 984 (0.0481) vs 240-312; Y=40 1568 (0.0899) vs
+     160-224; Y=20 882 (0.2139) vs 90-153. Best-ADE arm reaches the baseline
+     level at 600/352/240/176/108 steps (Y=100/80/60/40/20).
+
 ### Finetuning results — Y=100% (57 runs: 54 new + 3 reused baseline)
 
 | arm | ADE mean±std | FDE mean±std | best val loss mean |
@@ -426,7 +475,7 @@ seed 100, per-signal train/val MSE logged.
 | cos_X20_tau0_vs0p5 | 0.06533 ± 0.00041 | 0.10049 ± 0.00099 | 0.02388 |
 | cos_X20_tau1_vs0p1 | 0.06568 ± 0.00381 | 0.10286 ± 0.00659 | 0.02280 |
 
-(Y=100) Observation: several cosine-pretrained arms beat the no-pretraining baseline at the same full-data budget; best is `cos_X100_tau2_vs0.5` (ADE 0.05381, FDE 0.08267 vs baseline 0.05985 / 0.09038). Remaining Y values are running.
+(Y=100) Observation: several cosine-pretrained arms beat the no-pretraining baseline at the same full-data budget; best is `cos_X100_tau2_vs0.5` (ADE 0.05381, FDE 0.08267 vs baseline 0.05985 / 0.09038). See summary above.
 
 ### Finetuning results — Y=80% (57 runs)
 
@@ -508,15 +557,69 @@ validation loss, inflating the raw baseline mean±std; the other two baseline
 seeds are normal (ADE 0.1022/0.1174, FDE 0.1498/0.1739) and no cosine arm had
 exploded windows. See `emails/2026-12-22/baseline-y40-explosion.md`.
 
-To be filled as the Y=20 sweep finishes.
+### Finetuning results — Y=20% (57 runs)
+
+| arm | ADE mean±std | FDE mean±std | best val loss mean |
+|---|---|---|---|
+| cos_X60_tau0_vs0p5 | 0.08331 ± 0.00292 | 0.12737 ± 0.00529 | 0.03781 |
+| cos_X60_tau2_vs0p1 | 0.08696 ± 0.00155 | 0.12922 ± 0.00342 | 0.04342 |
+| cos_X100_tau1_vs0p1 | 0.09011 ± 0.00162 | 0.13538 ± 0.00348 | 0.04289 |
+| cos_X100_tau1_vs0p5 | 0.09076 ± 0.00185 | 0.13489 ± 0.00296 | 0.04894 |
+| cos_X60_tau2_vs0p5 | 0.09185 ± 0.00120 | 0.13962 ± 0.00330 | 0.04680 |
+| cos_X100_tau0_vs0p5 | 0.09195 ± 0.00277 | 0.13702 ± 0.00589 | 0.04549 |
+| cos_X20_tau2_vs0p5 | 0.09518 ± 0.00228 | 0.14298 ± 0.00400 | 0.04733 |
+| cos_X100_tau2_vs0p1 | 0.09698 ± 0.00110 | 0.14572 ± 0.00127 | 0.05057 |
+| cos_X20_tau1_vs0p1 | 0.09703 ± 0.00159 | 0.14765 ± 0.00356 | 0.05124 |
+| cos_X100_tau2_vs0p5 | 0.09708 ± 0.00053 | 0.14826 ± 0.00186 | 0.04750 |
+| cos_X100_tau0_vs0p1 | 0.09762 ± 0.00195 | 0.14508 ± 0.00318 | 0.05060 |
+| cos_X20_tau1_vs0p5 | 0.09785 ± 0.00070 | 0.14530 ± 0.00058 | 0.05580 |
+| cos_X60_tau1_vs0p5 | 0.09871 ± 0.00193 | 0.14981 ± 0.00450 | 0.05255 |
+| cos_X20_tau0_vs0p1 | 0.09887 ± 0.00168 | 0.15057 ± 0.00393 | 0.05592 |
+| cos_X60_tau1_vs0p1 | 0.09981 ± 0.00228 | 0.15292 ± 0.00322 | 0.04920 |
+| cos_X60_tau0_vs0p1 | 0.10112 ± 0.00233 | 0.14981 ± 0.00306 | 0.05492 |
+| cos_X20_tau2_vs0p1 | 0.10249 ± 0.00196 | 0.15418 ± 0.00426 | 0.05926 |
+| cos_X20_tau0_vs0p5 | 0.11073 ± 0.00231 | 0.16790 ± 0.00573 | 0.06217 |
+| base | 391832149.49069 ± 678673190.54797 | 1306107392.25512 ± 2262244362.86434 | 0.21083 |
+
+**Y=20 baseline caveat**: `ft_base_Y20_s100` has 1/1000 exploded window (max
+coord 33 Å, ADE 0.2316) and `ft_base_Y20_s102` has 9/1000 exploded windows with
+extreme finite coordinates (max ~2.0e13 Å, ADE 1.18e9); `ft_base_Y20_s101` is
+normal (ADE 0.2405 / FDE 0.3756, 0 exploded). Raw baseline mean±std is dominated
+by seed102; all 18 cosine arms at Y=20 have 0 exploded windows (best ADE
+0.08331). See `emails/2026-12-22/baseline-y20-explosion.md`.
+
+All planned Y values (100, 80, 60, 40, 20) are complete.
 
 ## Figures and explanations
 
-To be filled at the end; expected files:
-- `figs/val_loss_Y{100,80,60,40,20}.png` (output 1)
-- `figs/finetune_metrics_vs_Y.png` (output 2)
-- `figs/pretrain_val_mse.png` (additional pretraining metrics)
-- `figs/results.json` (all curves/metrics)
+All figures are in `.agent/2026-12-20/pretrain/figs/`, generated by
+`plot_results.py` from logs + `eval.json` (`figs/results.json`); tables by
+`report_tables.py` (`report_tables.md`).
+
+- **Output 1 — finetuning loss curves per Y**: `figs/val_loss_Y{100,80,60,40,20}.png`
+  (one figure per Y). x = finetuning optimizer steps (epoch x batches/epoch),
+  y = validation MSE on `val.extxyz` (mean over 3 seeds). Each column is an X
+  (100/60/20 %) panel; 6 cosine arms drawn by tau color and v_scale line style,
+  baseline black. Only cosine-pretrained arms are shown because constant-lr
+  finetuning is deferred.
+- **Output 2 — finetuning metric vs Y**:
+  - `figs/finetune_metrics_vs_Y_cosine.png`: detailed 3x3 grid (rows: test ADE,
+    test FDE, best val loss; columns: X=100/60/20) vs Y for all 18 cosine arms
+    (mean +/- std over 3 seeds, error bars) and baseline.
+  - `figs/finetune_metrics_vs_Y.png`: compact summary; per X, best cosine arm
+    (by mean ADE across Y) vs baseline.
+  - Metric plots average only non-exploded seeds; raw mean+/-std including
+    exploded baseline seeds is in the tables above and caveats below.
+- **Pretraining metrics**: `figs/pretrain_val_mse.png` (3x3 panels: rows X,
+  columns tau; val total MSE vs pretraining steps; color=v_scale,
+  solid=constant-lr, dotted=cosine-lr), `figs/cosine_lr_pilots.png` and
+  `cosine_lr_pilots.txt` (starting lr 1e-3 vs 1e-4 pilots), `figs/results.json`
+  (all curves/metrics), `report_tables.md` (full per-arm tables).
+- **Metric definitions**: ADE = mean over 20 rollout steps and 12 atoms of L2
+  position error vs ground truth on the 1000 test windows; FDE = L2 error at the
+  final rollout step; best val loss = minimum epoch validation MSE from the
+  finetuning log. Evaluation follows `evaluate_uracil.py` (same as TrajCast
+  reproduction).
 
 <details>
 <summary>Details</summary>

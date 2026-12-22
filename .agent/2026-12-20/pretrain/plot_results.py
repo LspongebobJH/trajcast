@@ -2,13 +2,13 @@
 
 Outputs in .agent/2026-12-20/pretrain/figs/:
 - val_loss_Y{Y}.png: finetuning val loss vs steps for all arms at fixed Y
-  (2 rows constant/cosine LR x 3 columns X=100/60/20; tau x v_scale curves +
-  baseline in each panel).
+  (one row per available scheduler, 3 columns X=100/60/20; tau x v_scale
+  curves + baseline in each panel).
 - finetune_metrics_vs_Y_constant.png / finetune_metrics_vs_Y_cosine.png:
   ADE / FDE / best val loss vs Y across all arms of one scheduler (3x3 panels:
   rows metrics, columns X; baseline included).
-- finetune_metrics_vs_Y.png: summary of best constant-lr and best cosine-lr arm
-  per X vs baseline.
+- finetune_metrics_vs_Y.png: summary of best cosine-lr arm per X vs baseline
+  (other scheduler kinds are drawn if their finetuning runs exist).
 - pretrain_val_mse.png: pretraining validation MSE (total) vs steps
   (3x3 panels: rows X, columns tau; v_scale colors, scheduler line styles).
 - results.json: all curves, metrics and summary tables.
@@ -244,7 +244,25 @@ def collect_all():
                 vals = [m[key] for m in seed_metrics if m.get(key) is not None]
                 if vals:
                     summary[f"{key}_mean"] = float(np.mean(vals))
-                    summary[f"{key}_std"] = float(np.std(vals))
+                    summary[f"{key}_std"] = (
+                        float(np.std(vals, ddof=1)) if len(vals) > 1 else 0.0
+                    )
+            valid = [
+                m
+                for m in seed_metrics
+                if m.get("ade_mean") is not None
+                and (m.get("exploded_windows", 0) or 0) == 0
+                and (m.get("nan_windows", 0) or 0) == 0
+            ]
+            if valid:
+                for key in ("ade_mean", "fde_mean", "best_val_loss"):
+                    vals = [m[key] for m in valid if m.get(key) is not None]
+                    if vals:
+                        summary[f"{key}_valid_mean"] = float(np.mean(vals))
+                        summary[f"{key}_valid_std"] = (
+                            float(np.std(vals, ddof=1)) if len(vals) > 1 else 0.0
+                        )
+                summary["valid_seeds"] = len(valid)
             summary["nan_windows_total"] = int(
                 sum(m.get("nan_windows", 0) or 0 for m in seed_metrics)
             )
@@ -391,9 +409,14 @@ def plot_metrics_vs_y_for_kind(data, outdir, prefix, kind):
             base_xs, base_ys = [], []
             for y in sorted(Y_VALUES):
                 entry = data["finetune"].get(str(y), {}).get(BASE_ARM)
-                if entry and metric in entry["summary"]:
-                    base_xs.append(y)
-                    base_ys.append(entry["summary"][metric])
+                if entry:
+                    s = entry["summary"]
+                    if f"{metric}_valid_mean" in s:
+                        base_xs.append(y)
+                        base_ys.append(s[f"{metric}_valid_mean"])
+                    elif metric in s:
+                        base_xs.append(y)
+                        base_ys.append(s[metric])
             if base_xs:
                 ax.plot(
                     base_xs,
@@ -411,14 +434,20 @@ def plot_metrics_vs_y_for_kind(data, outdir, prefix, kind):
                     xs, ys, errs = [], [], []
                     for y in sorted(Y_VALUES):
                         entry = data["finetune"].get(str(y), {}).get(arm)
-                        if entry and metric in entry["summary"]:
-                            xs.append(y)
-                            ys.append(entry["summary"][metric])
-                            errs.append(
-                                entry["summary"].get(
-                                    metric.replace("_mean", "_std"), 0.0
+                        if entry:
+                            s = entry["summary"]
+                            if f"{metric}_valid_mean" in s:
+                                xs.append(y)
+                                ys.append(s[f"{metric}_valid_mean"])
+                                errs.append(
+                                    s.get(f"{metric}_valid_std", 0.0)
                                 )
-                            )
+                            elif metric in s:
+                                xs.append(y)
+                                ys.append(s[metric])
+                                errs.append(
+                                    s.get(metric.replace("_mean", "_std"), 0.0)
+                                )
                     if xs:
                         ax.errorbar(
                             xs,
@@ -483,9 +512,14 @@ def plot_metrics_vs_y_best(data, outdir):
             base_xs, base_ys = [], []
             for y in sorted(Y_VALUES):
                 entry = data["finetune"].get(str(y), {}).get(BASE_ARM)
-                if entry and metric in entry["summary"]:
-                    base_xs.append(y)
-                    base_ys.append(entry["summary"][metric])
+                if entry:
+                    s = entry["summary"]
+                    if f"{metric}_valid_mean" in s:
+                        base_xs.append(y)
+                        base_ys.append(s[f"{metric}_valid_mean"])
+                    elif metric in s:
+                        base_xs.append(y)
+                        base_ys.append(s[metric])
             if base_xs:
                 ax.plot(
                     base_xs,
@@ -504,12 +538,14 @@ def plot_metrics_vs_y_best(data, outdir):
                     for vs in VS_VALUES:
                         arm = arm_id(x, tau, vs, prefix)
                         scores = [
-                            entry["summary"].get("ade_mean")
+                            entry[arm]["summary"].get(
+                                "ade_mean_valid_mean",
+                                entry[arm]["summary"].get("ade_mean"),
+                            )
                             for entry in data["finetune"].values()
                             if arm in entry
-                            and entry[arm]["summary"].get("ade_mean")
-                            is not None
                         ]
+                        scores = [s for s in scores if s is not None]
                         if not scores:
                             continue
                         score = float(np.mean(scores))
@@ -521,9 +557,14 @@ def plot_metrics_vs_y_best(data, outdir):
                 xs, ys = [], []
                 for y in sorted(Y_VALUES):
                     entry = data["finetune"].get(str(y), {}).get(best_arm)
-                    if entry and metric in entry["summary"]:
-                        xs.append(y)
-                        ys.append(entry["summary"][metric])
+                    if entry:
+                        s = entry["summary"]
+                        if f"{metric}_valid_mean" in s:
+                            xs.append(y)
+                            ys.append(s[f"{metric}_valid_mean"])
+                        elif metric in s:
+                            xs.append(y)
+                            ys.append(s[metric])
                 if xs:
                     ax.plot(
                         xs,
@@ -558,7 +599,7 @@ def plot_metrics_vs_y_best(data, outdir):
         bbox_to_anchor=(0.5, -0.01),
     )
     fig.suptitle(
-        "Finetuning test metrics vs Y: best constant-lr and cosine-lr arm per X",
+        "Finetuning test metrics vs Y: best cosine-lr arm per X vs baseline (non-exploded seeds)",
         color=INK,
         fontsize=11,
     )
