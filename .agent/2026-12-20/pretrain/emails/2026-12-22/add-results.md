@@ -23,7 +23,9 @@ Try to find any insights when tau=2 is better than tau=0.
 
 # Agent Message 15-23 HKT - unread
 
-When τ=2 beats τ=0, it is mainly at full pretraining data (X=100) and never at X=60. Across the 15 (X, Y) tables, τ=2 has lower ADE and FDE than τ=0 in 7/15 tables (46.7%) and lower final valid loss in 6/15 (40%). At X=100, τ=2 wins ADE/FDE at 4/5 Y values (all except Y=20); at X=60, τ=0 wins all 5; at X=20 the result is mixed (τ=2 wins at Y=100/80/20, loses at Y=60/40). This broadly tracks pretraining quality: at X=100, τ=2 has the lower cosine pretraining val MSE (0.997 vs 1.115 for τ=0), while τ=2 is worse at pretraining for X=60 and X=20, though X=20 still shows some finetuning wins.
+When τ=2 beats τ=0, it is mainly at full pretraining data (X=100) and never at X=60. 
+Across the 15 (X, Y) tables, τ=2 has lower ADE and FDE than τ=0 in 7/15 tables (46.7%) and lower final valid loss in 6/15 (40%). 
+At X=100, τ=2 wins ADE/FDE at 4/5 Y values (all except Y=20); at X=60, τ=0 wins all 5; at X=20 the result is mixed (τ=2 wins at Y=100/80/20, loses at Y=60/40). This broadly tracks pretraining quality: at X=100, τ=2 has the lower cosine pretraining val MSE (0.997 vs 1.115 for τ=0), while τ=2 is worse at pretraining for X=60 and X=20, though X=20 still shows some finetuning wins.
 
 ## Details
 
@@ -37,5 +39,27 @@ When τ=2 beats τ=0, it is mainly at full pretraining data (X=100) and never at
 - X=20: τ=2 ADE deltas = -7.3% (Y100), -4.7% (Y80), +5.9% (Y60), +4.3% (Y40), -3.7% (Y20); FDE has the same winner set. Differences are smaller than at X=100/60.
 - Pretraining best cosine val MSE: X=100 τ=0 1.1146 vs τ=2 0.9974 (-10.5%); X=60 1.1296 vs 1.1542 (+2.2%); X=20 1.1007 vs 1.3537 (+23.0%). So X=100 finetuning gains align with τ=2 pretraining MSE, while X=20 shows pretraining MSE alone does not determine finetuning ranking.
 - Metric agreement: final valid loss and ADE/FDE agree in 12/15 tables. Exceptions: X=20,Y=100/80 have τ=2 better ADE/FDE but slightly worse final valid loss (+0.5%/+0.2%); X=20,Y=40 has τ=2 better final valid loss (-2.0%) but worse ADE/FDE (+4.3%/+3.6%).
+
+</details>
+
+# User Message 15-30
+Finetuning performance and pretraining performance has correspondence?
+
+# Agent Message 15-32 HKT - unread
+
+Only a weak correspondence overall, mostly at high finetuning data. Lower pretraining validation MSE tends to give better finetuning ADE/FDE at Y=100/80/60 (Spearman ~0.37-0.44, p ~0.07-0.16 across 18 cosine-pretrained arms), but the relation is weak at Y=40 and essentially absent at Y=20. Pooled across all arm x Y pairs, correlation is negligible. Finetuning validation loss correlates even less with pretraining MSE than rollout ADE/FDE does. The best pretraining arm is still top-2 at Y=100-40 and beats baseline at every Y, but it is only 10th/18 at Y=20; the best finetuning arm ranks 7th/18 in pretraining MSE. So pretraining MSE is a useful but insufficient selector for finetuning performance.
+
+## Details
+
+<details>
+<summary>Technical details</summary>
+
+- Scope: 18 cosine-pretrained arms (18 configurations x 3 seeds; constant-lr pretraining arms were not finetuned). Pretraining performance = each arm's best pretraining validation MSE; finetuning performance = 3-seed mean ADE/FDE and best/final validation loss from `figs/results.json`.
+- Within each Y, Pearson r / Spearman rho between pretraining MSE and finetuning ADE: Y=100 +0.379/+0.387 (p=0.12/0.11); Y=80 +0.370/+0.373 (p=0.13); Y=60 +0.384/+0.408 (p=0.12/0.09); Y=40 +0.159/+0.207 (p=0.53/0.41); Y=20 -0.011/+0.007 (p=0.97/0.98). FDE correlations are similar (Y=100 +0.347, Y=80 +0.408, Y=60 +0.432, Y=40 +0.197, Y=20 +0.036).
+- Across all 90 (arm, Y) pairs: ADE r=+0.069, rho=+0.098; FDE r=+0.081, rho=+0.106. Within each X group pooled across Y: r is between -0.04 and +0.16 for ADE/FDE.
+- Finetuning validation-loss correlations with pretraining MSE are weaker: within Y Pearson r for best val loss = 0.23, 0.22, 0.12, 0.01, -0.07 for Y=100/80/60/40/20; final val loss r = 0.13, 0.22, 0.11, 0.02, -0.05.
+- Per-signal pretraining MSE does not give a stronger predictor: edge_vector MSE roughly tracks total MSE (r ~0.37-0.41 at Y=60-100); edge_length (r 0.08-0.26) and three-body angle (r 0.06-0.25) correlations are weak. Across arms, pretraining signal losses do not identify the best finetuning arm better than total MSE.
+- Selection check: best-pretrain arm `cos_X100_tau2_vs0p5` (pretrain val MSE 0.9974) has ADE rank 1 at Y=100, rank 2 at Y=80/60/40, and rank 10/18 at Y=20. Best-ADE arm at Y=80-20 is `cos_X60_tau0_vs0p5`, which ranks 7th/18 in pretraining MSE. Top-3 overlap between pretraining-MSE ranking and ADE ranking is 1/3 at Y=100-40 and 0/3 at Y=20. The best-pretrain arm still beats baseline ADE at every Y (-10.1% at Y100 to -59.6% at Y20 vs valid baseline), but trails the best finetuning arm by 1.9%, 8.1%, 9.7%, 16.5% at Y=80/60/40/20.
+- Group means show the same lack of monotonicity: mean pretraining MSE is lowest at X=100 (1.238) vs X=60 (1.358) and X=20 (1.373), while mean finetuning ADE is slightly best at X=60 for Y=80-20. By tau, tau=0 has the lowest mean pretraining MSE (1.261 vs 1.339/1.370 for tau=1/2), but tau=2 has slightly lower mean ADE at most Y.
 
 </details>
