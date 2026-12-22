@@ -509,6 +509,7 @@ def plot_metrics_vs_y_best_ade_vscale(
     log_y=False,
     include_pretrain_row=False,
     include_pretrain_train_row=False,
+    include_pretrain_final_train_row=False,
 ):
     """Metric-vs-Y figure with v_scale selected by best ADE per tau.
 
@@ -534,6 +535,14 @@ def plot_metrics_vs_y_best_ade_vscale(
                 "pretrain_best_train",
                 None,
                 "Pretraining train loss at best val epoch",
+            )
+        )
+    if include_pretrain_final_train_row:
+        metrics.append(
+            (
+                "pretrain_final_train",
+                None,
+                "Pretraining train loss at last epoch/step",
             )
         )
     baseline_keys = {
@@ -611,6 +620,7 @@ def plot_metrics_vs_y_best_ade_vscale(
                     if metric in (
                         "pretrain_best_val",
                         "pretrain_best_train",
+                        "pretrain_final_train",
                     ):
                         chosen_arm = arm_id(x, tau, chosen_vs, "cos_")
                         pt_entry = data["pretrain"].get(chosen_arm)
@@ -618,13 +628,20 @@ def plot_metrics_vs_y_best_ade_vscale(
                             continue
                         if metric == "pretrain_best_val":
                             pt_val = pt_entry.get("best_val_loss")
-                        else:
+                        elif metric == "pretrain_best_train":
                             best_record = pt_entry.get("best_record")
                             pt_val = (
                                 best_record.get("train_loss")
                                 if best_record
                                 else None
                             )
+                        else:
+                            train_losses = [
+                                v
+                                for v in pt_entry.get("train_loss", [])
+                                if v is not None
+                            ]
+                            pt_val = train_losses[-1] if train_losses else None
                         if pt_val is None:
                             continue
                         xs.append(y)
@@ -649,6 +666,7 @@ def plot_metrics_vs_y_best_ade_vscale(
                     if metric in (
                         "pretrain_best_val",
                         "pretrain_best_train",
+                        "pretrain_final_train",
                     ):
                         ax.plot(
                             xs,
@@ -908,6 +926,7 @@ def main():
                 args.outdir,
                 include_pretrain_row=True,
                 include_pretrain_train_row=True,
+                include_pretrain_final_train_row=True,
             )
             plot_metrics_vs_y_best_ade_vscale(
                 data,
