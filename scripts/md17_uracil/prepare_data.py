@@ -1,14 +1,17 @@
-"""Prepare TrajCast datasets for MD17 uracil, following the GeoTDM reference split.
+"""Prepare TrajCast datasets for an MD17 molecule, following GeoTDM splits.
 
-- Downsample every 10 raw frames (raw frame spacing 1 fs -> dt = 10 fs).
+Defaults to uracil (``--molecule uracil``); pass ``--molecule <name>`` for the
+other MD17 molecules registered in ``md17_splits.py``.
+
+- Downsample every 10 raw 0.5 fs frames (dt = 5 fs).
 - 60/20/20 time split on the downsampled series (same as GeoTDM MD17Traj).
 - Train 5000 windows, val 256 windows (force_length), test 1000 windows, span 30.
 - Windows reproduced from GeoTDM and verified against its saved split tensors
-  (GeoTDM uncond splits were mean-centered per window; compared after the same shift).
-- Causal BDF2 velocities within each split chunk, so the test conditioning frame's
-  velocity never depends on the next (target) frame.
-- Writes train.extxyz, val.extxyz (TrajCast frames with velocities, displacements,
-  update_velocities, timestep) and test_uracil.pt (1000 x 30 x 12 x 3 windows).
+  when available (only uracil and aspirin have saved GeoTDM split tensors).
+- Causal central-difference velocities within each split chunk, so the test
+  conditioning frame's velocity never depends on the next (target) frame.
+- Writes train.extxyz, val.extxyz (TrajCast frames with velocities,
+  displacements, update_velocities, timestep), test_<molecule>.pt, meta.json.
 """
 
 import argparse
@@ -18,19 +21,21 @@ import os
 import numpy as np
 import torch
 
-NPZ_PATH = "data/md17/md17_uracil.npz"
-OUT_DIR = "data/md17/trajcast_uracil"
-GEOTDM_SPLITS = "/mnt/shared-storage-gpfs2/lijiahang1/jobs/GeoTDM/logs/splits"
+from md17_splits import (
+    ATOM_TYPE_MAPPER,
+    DOWN_SAMPLE_EVERY,
+    DT_FS,
+    NUM_WINDOWS,
+    RAW_DT_FS,
+    SPAN,
+    SPLIT_RATIO,
+    molecule_data_dir,
+    molecule_npz,
+)
 
-SPAN = 30
-DOWN_SAMPLE_EVERY = 10
-RAW_DT_FS = 0.5  # MD17 raw frame spacing (500 K MD, 0.5 fs step)
-SPLIT_RATIO = [0.6, 0.2, 0.2]
-TRAIN_NUM = 5000
-VAL_NUM = 256
-TEST_NUM = 1000
-ATOM_TYPE_MAPPER = {1: 0, 6: 1, 7: 2, 8: 3}
-DT_FS = RAW_DT_FS * DOWN_SAMPLE_EVERY
+NPZ_PATH = molecule_npz("uracil")
+OUT_DIR = molecule_data_dir("uracil")
+GEOTDM_SPLITS = "/mnt/shared-storage-gpfs2/lijiahang1/jobs/GeoTDM/logs/splits"
 
 
 def build_windows(x_ds):
@@ -41,7 +46,7 @@ def build_windows(x_ds):
     b2 = int(n * (SPLIT_RATIO[0] + SPLIT_RATIO[1]))
     b3 = int(n * (SPLIT_RATIO[0] + SPLIT_RATIO[1] + SPLIT_RATIO[2]))
     slices = {"train": slice(b0, b1), "val": slice(b1, b2), "test": slice(b2, b3)}
-    num_windows = {"train": TRAIN_NUM, "val": VAL_NUM, "test": TEST_NUM}
+    num_windows = dict(NUM_WINDOWS)
     out = {}
     for mode, sl in slices.items():
         seg = x_ds[sl]
@@ -81,12 +86,12 @@ def raw_central_velocities_for_chunk(R, chunk_start_ds, chunk_len, raw_dt):
     return v
 
 
-def check_centered_match(windows, splits_dir):
+def check_centered_match(windows, splits_dir, molecule, n_atoms):
     out = {}
     for mode in ["train", "val", "test"]:
-        path = os.path.join(splits_dir, f"uracil_{mode}_x.pt")
+        path = os.path.join(splits_dir, f"{molecule}_{mode}_x.pt")
         ref = torch.load(path, map_location="cpu").numpy().astype(np.float32)
-        if ref.ndim == 4 and ref.shape[1:] == (12, 3, 30):
+        if ref.ndim == 4 and ref.shape[1:] == (n_atoms, 3, 30):
             ref = ref.transpose(0, 3, 1, 2)
         ours = windows[mode]["windows"].astype(np.float32)
         # GeoTDM project=True: subtract mean over atoms and time per window
@@ -101,6 +106,13 @@ def check_centered_match(windows, splits_dir):
         assert ours.shape == ref.shape, (mode, ours.shape, ref.shape)
         assert maxdiff < 1e-4, (mode, maxdiff)
     return out
+
+
+def geotdm_splits_available(splits_dir, molecule):
+    return all(
+        os.path.exists(os.path.join(splits_dir, f"{molecule}_{mode}_x.pt"))
+        for mode in ["train", "val", "test"]
+    )
 
 
 def build_frames_segment(x_seg, v_seg, z):
@@ -173,24 +185,32 @@ def write_traj_extxyz(traj, out_path):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--npz", default=NPZ_PATH)
-    parser.add_argument("--out-dir", default=OUT_DIR)
+    parser.add_argument("--molecule", default="uracil")
+    parser.add_argument("--npz", default=None)
+    parser.add_argument("--out-dir", default=None)
     parser.add_argument("--geotdm-splits", default=GEOTDM_SPLITS)
     parser.add_argument("--skip-geotdm-check", action="store_true")
     args = parser.parse_args()
 
+    if args.npz is None:
+        args.npz = molecule_npz(args.molecule)
+    if args.out_dir is None:
+        args.out_dir = molecule_data_dir(args.molecule)
     os.makedirs(args.out_dir, exist_ok=True)
 
     data = np.load(args.npz)
     R = data["R"].astype(np.float64)
     z = data["z"].astype(np.int64)
-    assert R.shape[1] == len(z) == 12
-    assert set(z.tolist()) == set(ATOM_TYPE_MAPPER.keys())
+    assert R.shape[1] == len(z)
+    assert set(z.tolist()).issubset(set(ATOM_TYPE_MAPPER.keys()))
 
     # GeoTDM: x = R[:-1]; down_sample_idx = arange(0, len(x), 10)
     x_full = R[:-1]
     x_ds = x_full[::DOWN_SAMPLE_EVERY]
-    print(f"raw frames {R.shape[0]}, downsampled frames {x_ds.shape[0]}, dt {DT_FS} fs")
+    print(
+        f"{args.molecule}: raw frames {R.shape[0]}, downsampled frames "
+        f"{x_ds.shape[0]}, atoms {len(z)}, dt {DT_FS} fs"
+    )
 
     windows = build_windows(x_ds)
     for mode in windows:
@@ -200,11 +220,21 @@ def main():
             f"split_frames={w['split_frames']}"
         )
 
-    if not args.skip_geotdm_check:
-        match = check_centered_match(windows, args.geotdm_splits)
+    geotdm_available = geotdm_splits_available(
+        args.geotdm_splits, args.molecule
+    )
+    if not args.skip_geotdm_check and geotdm_available:
+        match = check_centered_match(
+            windows, args.geotdm_splits, args.molecule, len(z)
+        )
         print("GeoTDM split check:", json.dumps(match, indent=2))
     else:
         match = {}
+        if not geotdm_available:
+            print(
+                f"GeoTDM split tensors not available for {args.molecule}; "
+                "skipping tensor comparison."
+            )
 
     # velocities per split chunk
     n = x_ds.shape[0]
@@ -230,7 +260,7 @@ def main():
 
     # Build train/val frames from unique frames covered by GeoTDM windows
     meta = {
-        "molecule": "uracil",
+        "molecule": args.molecule,
         "atom_numbers": z.tolist(),
         "atom_type_mapper": ATOM_TYPE_MAPPER,
         "dt_fs": DT_FS,
@@ -283,7 +313,7 @@ def main():
     test_x = w["windows"].astype(np.float32)  # [1000, 30, 12, 3]
     test_v = v_test_chunk[idx].astype(np.float32)
     assert np.isfinite(test_x).all() and np.isfinite(test_v).all()
-    test_path = os.path.join(args.out_dir, "test_uracil.pt")
+    test_path = os.path.join(args.out_dir, f"test_{args.molecule}.pt")
     torch.save(
         {
             "x": torch.from_numpy(test_x),  # [1000, 30, 12, 3]
@@ -304,7 +334,7 @@ def main():
         "num_windows": w["num"],
         "sample_interval": w["interval"],
         "split_frames": w["split_frames"],
-        "file": "test_uracil.pt",
+        "file": f"test_{args.molecule}.pt",
         "x_shape": list(test_x.shape),
     }
 

@@ -1,8 +1,9 @@
-"""Prepare the downsampled MD17 uracil training trajectory for pretraining.
+"""Prepare the downsampled MD17 training trajectory for pretraining.
 
-Builds ``pretrain_train.extxyz`` with all 8026 downsampled (5 fs) frames of the 60%
-training split, positions and central-difference velocities, then verifies them
-against the existing ``train.extxyz`` prefix and builds the processed graph cache.
+Defaults to uracil (``--molecule uracil``).  Builds ``pretrain_train.extxyz``
+with all downsampled (5 fs) frames of the 60% training split (8026 for uracil),
+positions and central-difference velocities, then verifies them against the
+existing ``train.extxyz`` prefix and builds the processed graph cache.
 
 Velocity definition matches ``prepare_data.py``:
 - downsample every 10 raw 0.5 fs frames;
@@ -24,13 +25,19 @@ from trajcast.data._keys import (
     VELOCITIES_KEY,
 )
 
-NPZ_PATH = "data/md17/md17_uracil.npz"
-OUT_DIR = "data/md17/trajcast_uracil"
+from md17_splits import (
+    ATOM_TYPE_MAPPER,
+    DOWN_SAMPLE_EVERY,
+    DT_FS,
+    RAW_DT_FS,
+    molecule_data_dir,
+    molecule_npz,
+    n_downsampled_frames,
+)
+
+NPZ_PATH = molecule_npz("uracil")
+OUT_DIR = molecule_data_dir("uracil")
 TRAIN_FRAMES = 8026
-DOWN_SAMPLE_EVERY = 10
-RAW_DT_FS = 0.5
-DT_FS = RAW_DT_FS * DOWN_SAMPLE_EVERY
-ATOM_TYPE_MAPPER = {1: 0, 6: 1, 7: 2, 8: 3}
 
 
 def train_split_positions_and_velocities(R, num_frames, raw_dt):
@@ -62,17 +69,29 @@ def write_pretrain_extxyz(out_path, positions, velocities, z):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--npz", default=NPZ_PATH)
-    parser.add_argument("--out-dir", default=OUT_DIR)
-    parser.add_argument("--train-frames", type=int, default=TRAIN_FRAMES)
+    parser.add_argument("--molecule", default="uracil")
+    parser.add_argument("--npz", default=None)
+    parser.add_argument("--out-dir", default=None)
+    parser.add_argument("--train-frames", type=int, default=None)
     parser.add_argument("--skip-cache", action="store_true")
     args = parser.parse_args()
 
+    if args.npz is None:
+        args.npz = molecule_npz(args.molecule)
+    if args.out_dir is None:
+        args.out_dir = molecule_data_dir(args.molecule)
     os.makedirs(args.out_dir, exist_ok=True)
     data = np.load(args.npz)
     R = data["R"].astype(np.float64)
     z = data["z"].astype(np.int64)
-    assert set(z.tolist()) == set(ATOM_TYPE_MAPPER.keys())
+    assert set(z.tolist()).issubset(set(ATOM_TYPE_MAPPER.keys()))
+    if args.train_frames is None:
+        n_ds = n_downsampled_frames(R.shape[0])
+        args.train_frames = int(n_ds * 0.6)
+    print(
+        f"{args.molecule}: pretraining train frames {args.train_frames} "
+        f"(atoms {len(z)})"
+    )
 
     positions, velocities = train_split_positions_and_velocities(
         R, args.train_frames, RAW_DT_FS
@@ -143,7 +162,7 @@ def main():
         torch.set_default_dtype(torch.float32)
         dataset = AtomicGraphDataset(
             root=args.out_dir,
-            name="uracil_pretrain_train",
+            name=f"{args.molecule}_pretrain_train",
             cutoff_radius=5.0,
             files=["pretrain_train.extxyz"],
             atom_type_mapper=ATOM_TYPE_MAPPER,
