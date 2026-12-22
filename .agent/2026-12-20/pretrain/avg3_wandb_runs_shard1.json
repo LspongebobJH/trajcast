@@ -1,0 +1,1002 @@
+{
+ "ft_base_Y100_avg3": {
+  "name": "ft_base_Y100_avg3",
+  "arm": "base",
+  "y": 100,
+  "run_id": "6r0ydd3s",
+  "url": "https://forge.coreweave.com/wandb/mr_spongebob/trajcast_md17/runs/6r0ydd3s",
+  "summary": {
+   "best_loss": 0.023811862493554752,
+   "final_val_loss": 0.024418184533715248,
+   "final_train_loss": 0.0006503903617461523,
+   "final_val_mae_displacements": 0.0807524248957634,
+   "final_val_mae_update_velocities": 0.10879259804884593,
+   "eval/ade_mean": 0.05984644343455633,
+   "eval/fde_mean": 0.09038464725017548,
+   "eval/ade_std_across_seeds": 0.001732713681292078,
+   "eval/fde_std_across_seeds": 0.002129718739464238,
+   "eval/ade_valid_mean": 0.05984644343455633,
+   "eval/fde_valid_mean": 0.09038464725017548,
+   "eval/valid_seeds": 3,
+   "eval/nan_windows_total": 0,
+   "eval/exploded_windows_total": 0,
+   "avg_seeds": [
+    100,
+    101,
+    102
+   ],
+   "avg_seed_count": 3,
+   "source_experiments": [
+    "R2_bs128_lr3e-3_s100",
+    "R2_bs128_lr3e-3_s101",
+    "R2_bs128_lr3e-3_s102"
+   ],
+   "aggregation": "mean over seeds 100,101,102 from local logs",
+   "uploaded_from_local": true,
+   "epoch": 99,
+   "lr": 0.003000000026077032,
+   "num_parameters": 3087528,
+   "training_time_s_mean": 587.7197958628336
+  }
+ },
+ "ft_base_Y80_avg3": {
+  "name": "ft_base_Y80_avg3",
+  "arm": "base",
+  "y": 80,
+  "run_id": "fz22eixh",
+  "url": "https://forge.coreweave.com/wandb/mr_spongebob/trajcast_md17/runs/fz22eixh",
+  "summary": {
+   "best_loss": 0.032284598176678024,
+   "final_val_loss": 0.03380798424283663,
+   "final_train_loss": 0.0006120639639751365,
+   "final_val_mae_displacements": 0.09337209910154343,
+   "final_val_mae_update_velocities": 0.13404043515523276,
+   "eval/ade_mean": 0.07037123292684555,
+   "eval/fde_mean": 0.10582345724105835,
+   "eval/ade_std_across_seeds": 0.003255852082799351,
+   "eval/fde_std_across_seeds": 0.005657022494710702,
+   "eval/ade_valid_mean": 0.07037123292684555,
+   "eval/fde_valid_mean": 0.10582345724105835,
+   "eval/valid_seeds": 3,
+   "eval/nan_windows_total": 0,
+   "eval/exploded_windows_total": 0,
+   "avg_seeds": [
+    100,
+    101,
+    102
+   ],
+   "avg_seed_count": 3,
+   "source_experiments": [
+    "ft_base_Y80_s100",
+    "ft_base_Y80_s101",
+    "ft_base_Y80_s102"
+   ],
+   "aggregation": "mean over seeds 100,101,102 from local logs",
+   "uploaded_from_local": true,
+   "epoch": 99,
+   "lr": 0.003000000026077032,
+   "num_parameters": 3087528,
+   "training_time_s_mean": 490.9543445110321
+  }
+ },
+ "ft_cos_X100_tau0_vs0p1_Y100_avg3": {
+  "name": "ft_cos_X100_tau0_vs0p1_Y100_avg3",
+  "arm": "cos_X100_tau0_vs0p1",
+  "y": 100,
+  "run_id": "gc7kwgrk",
+  "url": "https://forge.coreweave.com/wandb/mr_spongebob/trajcast_md17/runs/gc7kwgrk",
+  "summary": {
+   "best_loss": 0.022660243635376293,
+   "final_val_loss": 0.02394159510731697,
+   "final_train_loss": 0.0009577222711717089,
+   "final_val_mae_displacements": 0.08051984508832295,
+   "final_val_mae_update_velocities": 0.11169617871443431,
+   "eval/ade_mean": 0.06453656156857808,
+   "eval/fde_mean": 0.09979000439246495,
+   "eval/ade_std_across_seeds": 0.002414652220620738,
+   "eval/fde_std_across_seeds": 0.005056803804187877,
+   "eval/ade_valid_mean": 0.06453656156857808,
+   "eval/fde_valid_mean": 0.09979000439246495,
+   "eval/valid_seeds": 3,
+   "eval/nan_windows_total": 0,
+   "eval/exploded_windows_total": 0,
+   "avg_seeds": [
+    100,
+    101,
+    102
+   ],
+   "avg_seed_count": 3,
+   "source_experiments": [
+    "ft_cos_X100_tau0_vs0p1_Y100_s100",
+    "ft_cos_X100_tau0_vs0p1_Y100_s101",
+    "ft_cos_X100_tau0_vs0p1_Y100_s102"
+   ],
+   "aggregation": "mean over seeds 100,101,102 from local logs",
+   "uploaded_from_local": true,
+   "epoch": 99,
+   "lr": 0.003000000026077032,
+   "num_parameters": 3087528,
+   "training_time_s_mean": 591.8079977035522
+  }
+ },
+ "ft_cos_X100_tau0_vs0p1_Y20_avg3": {
+  "name": "ft_cos_X100_tau0_vs0p1_Y20_avg3",
+  "arm": "cos_X100_tau0_vs0p1",
+  "y": 20,
+  "run_id": "vs3uwum1",
+  "url": "https://forge.coreweave.com/wandb/mr_spongebob/trajcast_md17/runs/vs3uwum1",
+  "summary": {
+   "best_loss": 0.05059819668531418,
+   "final_val_loss": 0.05120061586300532,
+   "final_train_loss": 0.004558668316652377,
+   "final_val_mae_displacements": 0.12374882151683171,
+   "final_val_mae_update_velocities": 0.17592409749825796,
+   "eval/ade_mean": 0.09762215117613475,
+   "eval/fde_mean": 0.14507567882537842,
+   "eval/ade_std_across_seeds": 0.0019522204740033819,
+   "eval/fde_std_across_seeds": 0.0031843870505740427,
+   "eval/ade_valid_mean": 0.09762215117613475,
+   "eval/fde_valid_mean": 0.14507567882537842,
+   "eval/valid_seeds": 3,
+   "eval/nan_windows_total": 0,
+   "eval/exploded_windows_total": 0,
+   "avg_seeds": [
+    100,
+    101,
+    102
+   ],
+   "avg_seed_count": 3,
+   "source_experiments": [
+    "ft_cos_X100_tau0_vs0p1_Y20_s100",
+    "ft_cos_X100_tau0_vs0p1_Y20_s101",
+    "ft_cos_X100_tau0_vs0p1_Y20_s102"
+   ],
+   "aggregation": "mean over seeds 100,101,102 from local logs",
+   "uploaded_from_local": true,
+   "epoch": 99,
+   "lr": 0.003000000026077032,
+   "num_parameters": 3087528,
+   "training_time_s_mean": 201.31255118052164
+  }
+ },
+ "ft_cos_X100_tau0_vs0p5_Y40_avg3": {
+  "name": "ft_cos_X100_tau0_vs0p5_Y40_avg3",
+  "arm": "cos_X100_tau0_vs0p5",
+  "y": 40,
+  "run_id": "fdotka0c",
+  "url": "https://forge.coreweave.com/wandb/mr_spongebob/trajcast_md17/runs/fdotka0c",
+  "summary": {
+   "best_loss": 0.037036976466576256,
+   "final_val_loss": 0.04008598377307256,
+   "final_train_loss": 0.0008782832883298397,
+   "final_val_mae_displacements": 0.10633520781993866,
+   "final_val_mae_update_velocities": 0.14792929589748383,
+   "eval/ade_mean": 0.08492920051018397,
+   "eval/fde_mean": 0.12802360206842422,
+   "eval/ade_std_across_seeds": 0.002660954161226932,
+   "eval/fde_std_across_seeds": 0.004600586380486758,
+   "eval/ade_valid_mean": 0.08492920051018397,
+   "eval/fde_valid_mean": 0.12802360206842422,
+   "eval/valid_seeds": 3,
+   "eval/nan_windows_total": 0,
+   "eval/exploded_windows_total": 0,
+   "avg_seeds": [
+    100,
+    101,
+    102
+   ],
+   "avg_seed_count": 3,
+   "source_experiments": [
+    "ft_cos_X100_tau0_vs0p5_Y40_s100",
+    "ft_cos_X100_tau0_vs0p5_Y40_s101",
+    "ft_cos_X100_tau0_vs0p5_Y40_s102"
+   ],
+   "aggregation": "mean over seeds 100,101,102 from local logs",
+   "uploaded_from_local": true,
+   "epoch": 99,
+   "lr": 0.003000000026077032,
+   "num_parameters": 3087528,
+   "training_time_s_mean": 288.96150700251263
+  }
+ },
+ "ft_cos_X100_tau1_vs0p1_Y60_avg3": {
+  "name": "ft_cos_X100_tau1_vs0p1_Y60_avg3",
+  "arm": "cos_X100_tau1_vs0p1",
+  "y": 60,
+  "run_id": "tnujwolq",
+  "url": "https://forge.coreweave.com/wandb/mr_spongebob/trajcast_md17/runs/tnujwolq",
+  "summary": {
+   "best_loss": 0.028149491176009178,
+   "final_val_loss": 0.029979318380355835,
+   "final_train_loss": 0.0013050835113972425,
+   "final_val_mae_displacements": 0.09037152429421742,
+   "final_val_mae_update_velocities": 0.12765546143054962,
+   "eval/ade_mean": 0.07456947863101959,
+   "eval/fde_mean": 0.11332423736651738,
+   "eval/ade_std_across_seeds": 0.000769702486838714,
+   "eval/fde_std_across_seeds": 0.003027073377635791,
+   "eval/ade_valid_mean": 0.07456947863101959,
+   "eval/fde_valid_mean": 0.11332423736651738,
+   "eval/valid_seeds": 3,
+   "eval/nan_windows_total": 0,
+   "eval/exploded_windows_total": 0,
+   "avg_seeds": [
+    100,
+    101,
+    102
+   ],
+   "avg_seed_count": 3,
+   "source_experiments": [
+    "ft_cos_X100_tau1_vs0p1_Y60_s100",
+    "ft_cos_X100_tau1_vs0p1_Y60_s101",
+    "ft_cos_X100_tau1_vs0p1_Y60_s102"
+   ],
+   "aggregation": "mean over seeds 100,101,102 from local logs",
+   "uploaded_from_local": true,
+   "epoch": 99,
+   "lr": 0.003000000026077032,
+   "num_parameters": 3087528,
+   "training_time_s_mean": 386.7189323107402
+  }
+ },
+ "ft_cos_X100_tau1_vs0p5_Y80_avg3": {
+  "name": "ft_cos_X100_tau1_vs0p5_Y80_avg3",
+  "arm": "cos_X100_tau1_vs0p5",
+  "y": 80,
+  "run_id": "ijjt350m",
+  "url": "https://forge.coreweave.com/wandb/mr_spongebob/trajcast_md17/runs/ijjt350m",
+  "summary": {
+   "best_loss": 0.02446388577421506,
+   "final_val_loss": 0.02549220807850361,
+   "final_train_loss": 0.0011775819584727287,
+   "final_val_mae_displacements": 0.08253212024768193,
+   "final_val_mae_update_velocities": 0.11499493569135666,
+   "eval/ade_mean": 0.0621292678018411,
+   "eval/fde_mean": 0.09462084372838338,
+   "eval/ade_std_across_seeds": 0.0013218310908303076,
+   "eval/fde_std_across_seeds": 0.0021606486009021616,
+   "eval/ade_valid_mean": 0.0621292678018411,
+   "eval/fde_valid_mean": 0.09462084372838338,
+   "eval/valid_seeds": 3,
+   "eval/nan_windows_total": 0,
+   "eval/exploded_windows_total": 0,
+   "avg_seeds": [
+    100,
+    101,
+    102
+   ],
+   "avg_seed_count": 3,
+   "source_experiments": [
+    "ft_cos_X100_tau1_vs0p5_Y80_s100",
+    "ft_cos_X100_tau1_vs0p5_Y80_s101",
+    "ft_cos_X100_tau1_vs0p5_Y80_s102"
+   ],
+   "aggregation": "mean over seeds 100,101,102 from local logs",
+   "uploaded_from_local": true,
+   "epoch": 99,
+   "lr": 0.003000000026077032,
+   "num_parameters": 3087528,
+   "training_time_s_mean": 490.08851798375446
+  }
+ },
+ "ft_cos_X100_tau2_vs0p1_Y100_avg3": {
+  "name": "ft_cos_X100_tau2_vs0p1_Y100_avg3",
+  "arm": "cos_X100_tau2_vs0p1",
+  "y": 100,
+  "run_id": "s60jmzvo",
+  "url": "https://forge.coreweave.com/wandb/mr_spongebob/trajcast_md17/runs/s60jmzvo",
+  "summary": {
+   "best_loss": 0.02183387118081252,
+   "final_val_loss": 0.02260440153380235,
+   "final_train_loss": 0.0011061950741956632,
+   "final_val_mae_displacements": 0.07880487541357677,
+   "final_val_mae_update_velocities": 0.10716136793295543,
+   "eval/ade_mean": 0.05928330744306246,
+   "eval/fde_mean": 0.09039761622746785,
+   "eval/ade_std_across_seeds": 0.002732961569457737,
+   "eval/fde_std_across_seeds": 0.004920521423964309,
+   "eval/ade_valid_mean": 0.05928330744306246,
+   "eval/fde_valid_mean": 0.09039761622746785,
+   "eval/valid_seeds": 3,
+   "eval/nan_windows_total": 0,
+   "eval/exploded_windows_total": 0,
+   "avg_seeds": [
+    100,
+    101,
+    102
+   ],
+   "avg_seed_count": 3,
+   "source_experiments": [
+    "ft_cos_X100_tau2_vs0p1_Y100_s100",
+    "ft_cos_X100_tau2_vs0p1_Y100_s101",
+    "ft_cos_X100_tau2_vs0p1_Y100_s102"
+   ],
+   "aggregation": "mean over seeds 100,101,102 from local logs",
+   "uploaded_from_local": true,
+   "epoch": 99,
+   "lr": 0.003000000026077032,
+   "num_parameters": 3087528,
+   "training_time_s_mean": 585.0610098044077
+  }
+ },
+ "ft_cos_X100_tau2_vs0p1_Y20_avg3": {
+  "name": "ft_cos_X100_tau2_vs0p1_Y20_avg3",
+  "arm": "cos_X100_tau2_vs0p1",
+  "y": 20,
+  "run_id": "1nh48i23",
+  "url": "https://forge.coreweave.com/wandb/mr_spongebob/trajcast_md17/runs/1nh48i23",
+  "summary": {
+   "best_loss": 0.050569246212641396,
+   "final_val_loss": 0.05138405909140905,
+   "final_train_loss": 0.004067399771884084,
+   "final_val_mae_displacements": 0.12177448968092601,
+   "final_val_mae_update_velocities": 0.17442562182744345,
+   "eval/ade_mean": 0.09697961807250977,
+   "eval/fde_mean": 0.14572064081827799,
+   "eval/ade_std_across_seeds": 0.0011024707897896201,
+   "eval/fde_std_across_seeds": 0.0012707613336846875,
+   "eval/ade_valid_mean": 0.09697961807250977,
+   "eval/fde_valid_mean": 0.14572064081827799,
+   "eval/valid_seeds": 3,
+   "eval/nan_windows_total": 0,
+   "eval/exploded_windows_total": 0,
+   "avg_seeds": [
+    100,
+    101,
+    102
+   ],
+   "avg_seed_count": 3,
+   "source_experiments": [
+    "ft_cos_X100_tau2_vs0p1_Y20_s100",
+    "ft_cos_X100_tau2_vs0p1_Y20_s101",
+    "ft_cos_X100_tau2_vs0p1_Y20_s102"
+   ],
+   "aggregation": "mean over seeds 100,101,102 from local logs",
+   "uploaded_from_local": true,
+   "epoch": 99,
+   "lr": 0.003000000026077032,
+   "num_parameters": 3087528,
+   "training_time_s_mean": 202.56849471728006
+  }
+ },
+ "ft_cos_X100_tau2_vs0p5_Y40_avg3": {
+  "name": "ft_cos_X100_tau2_vs0p5_Y40_avg3",
+  "arm": "cos_X100_tau2_vs0p5",
+  "y": 40,
+  "run_id": "i0vclwzk",
+  "url": "https://forge.coreweave.com/wandb/mr_spongebob/trajcast_md17/runs/i0vclwzk",
+  "summary": {
+   "best_loss": 0.03678438439965248,
+   "final_val_loss": 0.03862785051266352,
+   "final_train_loss": 0.0013374638898919027,
+   "final_val_mae_displacements": 0.10269379367431004,
+   "final_val_mae_update_velocities": 0.14888193706671396,
+   "eval/ade_mean": 0.07883817205826442,
+   "eval/fde_mean": 0.11982111881176631,
+   "eval/ade_std_across_seeds": 0.0015614605181541613,
+   "eval/fde_std_across_seeds": 0.001882337257631026,
+   "eval/ade_valid_mean": 0.07883817205826442,
+   "eval/fde_valid_mean": 0.11982111881176631,
+   "eval/valid_seeds": 3,
+   "eval/nan_windows_total": 0,
+   "eval/exploded_windows_total": 0,
+   "avg_seeds": [
+    100,
+    101,
+    102
+   ],
+   "avg_seed_count": 3,
+   "source_experiments": [
+    "ft_cos_X100_tau2_vs0p5_Y40_s100",
+    "ft_cos_X100_tau2_vs0p5_Y40_s101",
+    "ft_cos_X100_tau2_vs0p5_Y40_s102"
+   ],
+   "aggregation": "mean over seeds 100,101,102 from local logs",
+   "uploaded_from_local": true,
+   "epoch": 99,
+   "lr": 0.003000000026077032,
+   "num_parameters": 3087528,
+   "training_time_s_mean": 289.2643777529399
+  }
+ },
+ "ft_cos_X60_tau0_vs0p1_Y60_avg3": {
+  "name": "ft_cos_X60_tau0_vs0p1_Y60_avg3",
+  "arm": "cos_X60_tau0_vs0p1",
+  "y": 60,
+  "run_id": "1qac2v52",
+  "url": "https://forge.coreweave.com/wandb/mr_spongebob/trajcast_md17/runs/1qac2v52",
+  "summary": {
+   "best_loss": 0.03090488662322362,
+   "final_val_loss": 0.03164036385715008,
+   "final_train_loss": 0.0012951808360715706,
+   "final_val_mae_displacements": 0.09270480275154114,
+   "final_val_mae_update_velocities": 0.13206068178017935,
+   "eval/ade_mean": 0.07148301601409912,
+   "eval/fde_mean": 0.10845999916394551,
+   "eval/ade_std_across_seeds": 0.002028207912991223,
+   "eval/fde_std_across_seeds": 0.004242137042360498,
+   "eval/ade_valid_mean": 0.07148301601409912,
+   "eval/fde_valid_mean": 0.10845999916394551,
+   "eval/valid_seeds": 3,
+   "eval/nan_windows_total": 0,
+   "eval/exploded_windows_total": 0,
+   "avg_seeds": [
+    100,
+    101,
+    102
+   ],
+   "avg_seed_count": 3,
+   "source_experiments": [
+    "ft_cos_X60_tau0_vs0p1_Y60_s100",
+    "ft_cos_X60_tau0_vs0p1_Y60_s101",
+    "ft_cos_X60_tau0_vs0p1_Y60_s102"
+   ],
+   "aggregation": "mean over seeds 100,101,102 from local logs",
+   "uploaded_from_local": true,
+   "epoch": 99,
+   "lr": 0.003000000026077032,
+   "num_parameters": 3087528,
+   "training_time_s_mean": 389.7166582743327
+  }
+ },
+ "ft_cos_X60_tau0_vs0p5_Y80_avg3": {
+  "name": "ft_cos_X60_tau0_vs0p5_Y80_avg3",
+  "arm": "cos_X60_tau0_vs0p5",
+  "y": 80,
+  "run_id": "8kzca1pr",
+  "url": "https://forge.coreweave.com/wandb/mr_spongebob/trajcast_md17/runs/8kzca1pr",
+  "summary": {
+   "best_loss": 0.020720072090625763,
+   "final_val_loss": 0.021467827260494232,
+   "final_train_loss": 0.0011900100313747923,
+   "final_val_mae_displacements": 0.0764434387286504,
+   "final_val_mae_update_velocities": 0.10412693272034328,
+   "eval/ade_mean": 0.057321841518084206,
+   "eval/fde_mean": 0.08984926342964172,
+   "eval/ade_std_across_seeds": 0.0027943081206903337,
+   "eval/fde_std_across_seeds": 0.005517555645216932,
+   "eval/ade_valid_mean": 0.057321841518084206,
+   "eval/fde_valid_mean": 0.08984926342964172,
+   "eval/valid_seeds": 3,
+   "eval/nan_windows_total": 0,
+   "eval/exploded_windows_total": 0,
+   "avg_seeds": [
+    100,
+    101,
+    102
+   ],
+   "avg_seed_count": 3,
+   "source_experiments": [
+    "ft_cos_X60_tau0_vs0p5_Y80_s100",
+    "ft_cos_X60_tau0_vs0p5_Y80_s101",
+    "ft_cos_X60_tau0_vs0p5_Y80_s102"
+   ],
+   "aggregation": "mean over seeds 100,101,102 from local logs",
+   "uploaded_from_local": true,
+   "epoch": 99,
+   "lr": 0.003000000026077032,
+   "num_parameters": 3087528,
+   "training_time_s_mean": 491.13780609766644
+  }
+ },
+ "ft_cos_X60_tau1_vs0p1_Y100_avg3": {
+  "name": "ft_cos_X60_tau1_vs0p1_Y100_avg3",
+  "arm": "cos_X60_tau1_vs0p1",
+  "y": 100,
+  "run_id": "45p97kza",
+  "url": "https://forge.coreweave.com/wandb/mr_spongebob/trajcast_md17/runs/45p97kza",
+  "summary": {
+   "best_loss": 0.022749634459614754,
+   "final_val_loss": 0.023737778266270954,
+   "final_train_loss": 0.0012564701804270346,
+   "final_val_mae_displacements": 0.08038681248823802,
+   "final_val_mae_update_velocities": 0.11058895289897919,
+   "eval/ade_mean": 0.06513833751281102,
+   "eval/fde_mean": 0.09973470121622086,
+   "eval/ade_std_across_seeds": 0.0006915180641546287,
+   "eval/fde_std_across_seeds": 0.0005508279043789265,
+   "eval/ade_valid_mean": 0.06513833751281102,
+   "eval/fde_valid_mean": 0.09973470121622086,
+   "eval/valid_seeds": 3,
+   "eval/nan_windows_total": 0,
+   "eval/exploded_windows_total": 0,
+   "avg_seeds": [
+    100,
+    101,
+    102
+   ],
+   "avg_seed_count": 3,
+   "source_experiments": [
+    "ft_cos_X60_tau1_vs0p1_Y100_s100",
+    "ft_cos_X60_tau1_vs0p1_Y100_s101",
+    "ft_cos_X60_tau1_vs0p1_Y100_s102"
+   ],
+   "aggregation": "mean over seeds 100,101,102 from local logs",
+   "uploaded_from_local": true,
+   "epoch": 99,
+   "lr": 0.003000000026077032,
+   "num_parameters": 3087528,
+   "training_time_s_mean": 594.3058246771494
+  }
+ },
+ "ft_cos_X60_tau1_vs0p1_Y20_avg3": {
+  "name": "ft_cos_X60_tau1_vs0p1_Y20_avg3",
+  "arm": "cos_X60_tau1_vs0p1",
+  "y": 20,
+  "run_id": "2yeze3dm",
+  "url": "https://forge.coreweave.com/wandb/mr_spongebob/trajcast_md17/runs/2yeze3dm",
+  "summary": {
+   "best_loss": 0.049196080615123115,
+   "final_val_loss": 0.04985437790552775,
+   "final_train_loss": 0.005528291221708059,
+   "final_val_mae_displacements": 0.12034419924020767,
+   "final_val_mae_update_velocities": 0.17094302674134573,
+   "eval/ade_mean": 0.0998143603404363,
+   "eval/fde_mean": 0.15292348464330038,
+   "eval/ade_std_across_seeds": 0.002276573589533767,
+   "eval/fde_std_across_seeds": 0.003220827964424921,
+   "eval/ade_valid_mean": 0.0998143603404363,
+   "eval/fde_valid_mean": 0.15292348464330038,
+   "eval/valid_seeds": 3,
+   "eval/nan_windows_total": 0,
+   "eval/exploded_windows_total": 0,
+   "avg_seeds": [
+    100,
+    101,
+    102
+   ],
+   "avg_seed_count": 3,
+   "source_experiments": [
+    "ft_cos_X60_tau1_vs0p1_Y20_s100",
+    "ft_cos_X60_tau1_vs0p1_Y20_s101",
+    "ft_cos_X60_tau1_vs0p1_Y20_s102"
+   ],
+   "aggregation": "mean over seeds 100,101,102 from local logs",
+   "uploaded_from_local": true,
+   "epoch": 99,
+   "lr": 0.003000000026077032,
+   "num_parameters": 3087528,
+   "training_time_s_mean": 201.82092785835266
+  }
+ },
+ "ft_cos_X60_tau1_vs0p5_Y40_avg3": {
+  "name": "ft_cos_X60_tau1_vs0p5_Y40_avg3",
+  "arm": "cos_X60_tau1_vs0p5",
+  "y": 40,
+  "run_id": "jbh7yxiq",
+  "url": "https://forge.coreweave.com/wandb/mr_spongebob/trajcast_md17/runs/jbh7yxiq",
+  "summary": {
+   "best_loss": 0.041461133708556495,
+   "final_val_loss": 0.04475684463977814,
+   "final_train_loss": 0.0010737128322944045,
+   "final_val_mae_displacements": 0.10952069858709972,
+   "final_val_mae_update_velocities": 0.16042684018611908,
+   "eval/ade_mean": 0.08509788910547893,
+   "eval/fde_mean": 0.12816172341505686,
+   "eval/ade_std_across_seeds": 0.0022344989725636933,
+   "eval/fde_std_across_seeds": 0.004566949294421785,
+   "eval/ade_valid_mean": 0.08509788910547893,
+   "eval/fde_valid_mean": 0.12816172341505686,
+   "eval/valid_seeds": 3,
+   "eval/nan_windows_total": 0,
+   "eval/exploded_windows_total": 0,
+   "avg_seeds": [
+    100,
+    101,
+    102
+   ],
+   "avg_seed_count": 3,
+   "source_experiments": [
+    "ft_cos_X60_tau1_vs0p5_Y40_s100",
+    "ft_cos_X60_tau1_vs0p5_Y40_s101",
+    "ft_cos_X60_tau1_vs0p5_Y40_s102"
+   ],
+   "aggregation": "mean over seeds 100,101,102 from local logs",
+   "uploaded_from_local": true,
+   "epoch": 99,
+   "lr": 0.003000000026077032,
+   "num_parameters": 3087528,
+   "training_time_s_mean": 291.47737948099774
+  }
+ },
+ "ft_cos_X60_tau2_vs0p1_Y60_avg3": {
+  "name": "ft_cos_X60_tau2_vs0p1_Y60_avg3",
+  "arm": "cos_X60_tau2_vs0p1",
+  "y": 60,
+  "run_id": "vhga5lwu",
+  "url": "https://forge.coreweave.com/wandb/mr_spongebob/trajcast_md17/runs/vhga5lwu",
+  "summary": {
+   "best_loss": 0.02907046178976695,
+   "final_val_loss": 0.03071380779147148,
+   "final_train_loss": 0.0013035019704451163,
+   "final_val_mae_displacements": 0.09118519226710002,
+   "final_val_mae_update_velocities": 0.127668763200442,
+   "eval/ade_mean": 0.07102039953072865,
+   "eval/fde_mean": 0.1076659585038821,
+   "eval/ade_std_across_seeds": 0.0034696237897207617,
+   "eval/fde_std_across_seeds": 0.006747066528713499,
+   "eval/ade_valid_mean": 0.07102039953072865,
+   "eval/fde_valid_mean": 0.1076659585038821,
+   "eval/valid_seeds": 3,
+   "eval/nan_windows_total": 0,
+   "eval/exploded_windows_total": 0,
+   "avg_seeds": [
+    100,
+    101,
+    102
+   ],
+   "avg_seed_count": 3,
+   "source_experiments": [
+    "ft_cos_X60_tau2_vs0p1_Y60_s100",
+    "ft_cos_X60_tau2_vs0p1_Y60_s101",
+    "ft_cos_X60_tau2_vs0p1_Y60_s102"
+   ],
+   "aggregation": "mean over seeds 100,101,102 from local logs",
+   "uploaded_from_local": true,
+   "epoch": 99,
+   "lr": 0.003000000026077032,
+   "num_parameters": 3087528,
+   "training_time_s_mean": 387.65237498283386
+  }
+ },
+ "ft_cos_X60_tau2_vs0p5_Y80_avg3": {
+  "name": "ft_cos_X60_tau2_vs0p5_Y80_avg3",
+  "arm": "cos_X60_tau2_vs0p5",
+  "y": 80,
+  "run_id": "pwby99q2",
+  "url": "https://forge.coreweave.com/wandb/mr_spongebob/trajcast_md17/runs/pwby99q2",
+  "summary": {
+   "best_loss": 0.02357256164153417,
+   "final_val_loss": 0.024489096676309902,
+   "final_train_loss": 0.0012112445741270979,
+   "final_val_mae_displacements": 0.07984824975331624,
+   "final_val_mae_update_velocities": 0.11176471908887227,
+   "eval/ade_mean": 0.060750668247540794,
+   "eval/fde_mean": 0.09403280665477116,
+   "eval/ade_std_across_seeds": 0.0029497979425740194,
+   "eval/fde_std_across_seeds": 0.005048596378942138,
+   "eval/ade_valid_mean": 0.060750668247540794,
+   "eval/fde_valid_mean": 0.09403280665477116,
+   "eval/valid_seeds": 3,
+   "eval/nan_windows_total": 0,
+   "eval/exploded_windows_total": 0,
+   "avg_seeds": [
+    100,
+    101,
+    102
+   ],
+   "avg_seed_count": 3,
+   "source_experiments": [
+    "ft_cos_X60_tau2_vs0p5_Y80_s100",
+    "ft_cos_X60_tau2_vs0p5_Y80_s101",
+    "ft_cos_X60_tau2_vs0p5_Y80_s102"
+   ],
+   "aggregation": "mean over seeds 100,101,102 from local logs",
+   "uploaded_from_local": true,
+   "epoch": 99,
+   "lr": 0.003000000026077032,
+   "num_parameters": 3087528,
+   "training_time_s_mean": 488.56494363149005
+  }
+ },
+ "ft_cos_X20_tau0_vs0p1_Y100_avg3": {
+  "name": "ft_cos_X20_tau0_vs0p1_Y100_avg3",
+  "arm": "cos_X20_tau0_vs0p1",
+  "y": 100,
+  "run_id": "u64zfjlk",
+  "url": "https://forge.coreweave.com/wandb/mr_spongebob/trajcast_md17/runs/u64zfjlk",
+  "summary": {
+   "best_loss": 0.022306072836120922,
+   "final_val_loss": 0.023049761230746906,
+   "final_train_loss": 0.0011175599647685885,
+   "final_val_mae_displacements": 0.07838857173919678,
+   "final_val_mae_update_velocities": 0.10729602972666423,
+   "eval/ade_mean": 0.06244805951913198,
+   "eval/fde_mean": 0.09442985306183498,
+   "eval/ade_std_across_seeds": 0.0007382795018517696,
+   "eval/fde_std_across_seeds": 0.002295268082243267,
+   "eval/ade_valid_mean": 0.06244805951913198,
+   "eval/fde_valid_mean": 0.09442985306183498,
+   "eval/valid_seeds": 3,
+   "eval/nan_windows_total": 0,
+   "eval/exploded_windows_total": 0,
+   "avg_seeds": [
+    100,
+    101,
+    102
+   ],
+   "avg_seed_count": 3,
+   "source_experiments": [
+    "ft_cos_X20_tau0_vs0p1_Y100_s100",
+    "ft_cos_X20_tau0_vs0p1_Y100_s101",
+    "ft_cos_X20_tau0_vs0p1_Y100_s102"
+   ],
+   "aggregation": "mean over seeds 100,101,102 from local logs",
+   "uploaded_from_local": true,
+   "epoch": 99,
+   "lr": 0.003000000026077032,
+   "num_parameters": 3087528,
+   "training_time_s_mean": 590.6770850817362
+  }
+ },
+ "ft_cos_X20_tau0_vs0p1_Y20_avg3": {
+  "name": "ft_cos_X20_tau0_vs0p1_Y20_avg3",
+  "arm": "cos_X20_tau0_vs0p1",
+  "y": 20,
+  "run_id": "1refhrxw",
+  "url": "https://forge.coreweave.com/wandb/mr_spongebob/trajcast_md17/runs/1refhrxw",
+  "summary": {
+   "best_loss": 0.055920918782552086,
+   "final_val_loss": 0.05622221902012825,
+   "final_train_loss": 0.004006829267988603,
+   "final_val_mae_displacements": 0.12425360083580017,
+   "final_val_mae_update_velocities": 0.18117002646128336,
+   "eval/ade_mean": 0.09886982291936874,
+   "eval/fde_mean": 0.15056505302588144,
+   "eval/ade_std_across_seeds": 0.0016828872197478366,
+   "eval/fde_std_across_seeds": 0.003927751563837488,
+   "eval/ade_valid_mean": 0.09886982291936874,
+   "eval/fde_valid_mean": 0.15056505302588144,
+   "eval/valid_seeds": 3,
+   "eval/nan_windows_total": 0,
+   "eval/exploded_windows_total": 0,
+   "avg_seeds": [
+    100,
+    101,
+    102
+   ],
+   "avg_seed_count": 3,
+   "source_experiments": [
+    "ft_cos_X20_tau0_vs0p1_Y20_s100",
+    "ft_cos_X20_tau0_vs0p1_Y20_s101",
+    "ft_cos_X20_tau0_vs0p1_Y20_s102"
+   ],
+   "aggregation": "mean over seeds 100,101,102 from local logs",
+   "uploaded_from_local": true,
+   "epoch": 99,
+   "lr": 0.003000000026077032,
+   "num_parameters": 3087528,
+   "training_time_s_mean": 202.63592592875162
+  }
+ },
+ "ft_cos_X20_tau0_vs0p5_Y40_avg3": {
+  "name": "ft_cos_X20_tau0_vs0p5_Y40_avg3",
+  "arm": "cos_X20_tau0_vs0p5",
+  "y": 40,
+  "run_id": "hyviqilm",
+  "url": "https://forge.coreweave.com/wandb/mr_spongebob/trajcast_md17/runs/hyviqilm",
+  "summary": {
+   "best_loss": 0.0483706866701444,
+   "final_val_loss": 0.05135394881169001,
+   "final_train_loss": 0.0009294335419933001,
+   "final_val_mae_displacements": 0.11861343930164973,
+   "final_val_mae_update_velocities": 0.17164893448352814,
+   "eval/ade_mean": 0.09097376465797424,
+   "eval/fde_mean": 0.13750976820786795,
+   "eval/ade_std_across_seeds": 0.0009621940289174108,
+   "eval/fde_std_across_seeds": 0.0018036595003388483,
+   "eval/ade_valid_mean": 0.09097376465797424,
+   "eval/fde_valid_mean": 0.13750976820786795,
+   "eval/valid_seeds": 3,
+   "eval/nan_windows_total": 0,
+   "eval/exploded_windows_total": 0,
+   "avg_seeds": [
+    100,
+    101,
+    102
+   ],
+   "avg_seed_count": 3,
+   "source_experiments": [
+    "ft_cos_X20_tau0_vs0p5_Y40_s100",
+    "ft_cos_X20_tau0_vs0p5_Y40_s101",
+    "ft_cos_X20_tau0_vs0p5_Y40_s102"
+   ],
+   "aggregation": "mean over seeds 100,101,102 from local logs",
+   "uploaded_from_local": true,
+   "epoch": 99,
+   "lr": 0.003000000026077032,
+   "num_parameters": 3087528,
+   "training_time_s_mean": 291.18672609329224
+  }
+ },
+ "ft_cos_X20_tau1_vs0p1_Y60_avg3": {
+  "name": "ft_cos_X20_tau1_vs0p1_Y60_avg3",
+  "arm": "cos_X20_tau1_vs0p1",
+  "y": 60,
+  "run_id": "m3ie950s",
+  "url": "https://forge.coreweave.com/wandb/mr_spongebob/trajcast_md17/runs/m3ie950s",
+  "summary": {
+   "best_loss": 0.03056839605172475,
+   "final_val_loss": 0.032276333620150886,
+   "final_train_loss": 0.0016688758429760735,
+   "final_val_mae_displacements": 0.0941998486717542,
+   "final_val_mae_update_velocities": 0.13199029366175333,
+   "eval/ade_mean": 0.07179734855890274,
+   "eval/fde_mean": 0.11108621954917908,
+   "eval/ade_std_across_seeds": 0.0007345648403417995,
+   "eval/fde_std_across_seeds": 0.0021089157400255893,
+   "eval/ade_valid_mean": 0.07179734855890274,
+   "eval/fde_valid_mean": 0.11108621954917908,
+   "eval/valid_seeds": 3,
+   "eval/nan_windows_total": 0,
+   "eval/exploded_windows_total": 0,
+   "avg_seeds": [
+    100,
+    101,
+    102
+   ],
+   "avg_seed_count": 3,
+   "source_experiments": [
+    "ft_cos_X20_tau1_vs0p1_Y60_s100",
+    "ft_cos_X20_tau1_vs0p1_Y60_s101",
+    "ft_cos_X20_tau1_vs0p1_Y60_s102"
+   ],
+   "aggregation": "mean over seeds 100,101,102 from local logs",
+   "uploaded_from_local": true,
+   "epoch": 99,
+   "lr": 0.003000000026077032,
+   "num_parameters": 3087528,
+   "training_time_s_mean": 390.1392939885457
+  }
+ },
+ "ft_cos_X20_tau1_vs0p5_Y80_avg3": {
+  "name": "ft_cos_X20_tau1_vs0p5_Y80_avg3",
+  "arm": "cos_X20_tau1_vs0p5",
+  "y": 80,
+  "run_id": "kxjspddm",
+  "url": "https://forge.coreweave.com/wandb/mr_spongebob/trajcast_md17/runs/kxjspddm",
+  "summary": {
+   "best_loss": 0.026107233638564747,
+   "final_val_loss": 0.028612837195396423,
+   "final_train_loss": 0.0010035837185569108,
+   "final_val_mae_displacements": 0.08690034846464793,
+   "final_val_mae_update_velocities": 0.12281876802444458,
+   "eval/ade_mean": 0.06679216027259827,
+   "eval/fde_mean": 0.10145512968301773,
+   "eval/ade_std_across_seeds": 0.001680140148623622,
+   "eval/fde_std_across_seeds": 0.004189906133796149,
+   "eval/ade_valid_mean": 0.06679216027259827,
+   "eval/fde_valid_mean": 0.10145512968301773,
+   "eval/valid_seeds": 3,
+   "eval/nan_windows_total": 0,
+   "eval/exploded_windows_total": 0,
+   "avg_seeds": [
+    100,
+    101,
+    102
+   ],
+   "avg_seed_count": 3,
+   "source_experiments": [
+    "ft_cos_X20_tau1_vs0p5_Y80_s100",
+    "ft_cos_X20_tau1_vs0p5_Y80_s101",
+    "ft_cos_X20_tau1_vs0p5_Y80_s102"
+   ],
+   "aggregation": "mean over seeds 100,101,102 from local logs",
+   "uploaded_from_local": true,
+   "epoch": 99,
+   "lr": 0.003000000026077032,
+   "num_parameters": 3087528,
+   "training_time_s_mean": 488.81257859865826
+  }
+ },
+ "ft_cos_X20_tau2_vs0p1_Y100_avg3": {
+  "name": "ft_cos_X20_tau2_vs0p1_Y100_avg3",
+  "arm": "cos_X20_tau2_vs0p1",
+  "y": 100,
+  "run_id": "2e9yt1sq",
+  "url": "https://forge.coreweave.com/wandb/mr_spongebob/trajcast_md17/runs/2e9yt1sq",
+  "summary": {
+   "best_loss": 0.022713270038366318,
+   "final_val_loss": 0.02317534014582634,
+   "final_train_loss": 0.0010372581503664453,
+   "final_val_mae_displacements": 0.07971706241369247,
+   "final_val_mae_update_velocities": 0.10946596910556157,
+   "eval/ade_mean": 0.05791589369376501,
+   "eval/fde_mean": 0.08833105862140656,
+   "eval/ade_std_across_seeds": 0.0006189520281569885,
+   "eval/fde_std_across_seeds": 0.0015830169248400034,
+   "eval/ade_valid_mean": 0.05791589369376501,
+   "eval/fde_valid_mean": 0.08833105862140656,
+   "eval/valid_seeds": 3,
+   "eval/nan_windows_total": 0,
+   "eval/exploded_windows_total": 0,
+   "avg_seeds": [
+    100,
+    101,
+    102
+   ],
+   "avg_seed_count": 3,
+   "source_experiments": [
+    "ft_cos_X20_tau2_vs0p1_Y100_s100",
+    "ft_cos_X20_tau2_vs0p1_Y100_s101",
+    "ft_cos_X20_tau2_vs0p1_Y100_s102"
+   ],
+   "aggregation": "mean over seeds 100,101,102 from local logs",
+   "uploaded_from_local": true,
+   "epoch": 99,
+   "lr": 0.003000000026077032,
+   "num_parameters": 3087528,
+   "training_time_s_mean": 592.615534623464
+  }
+ },
+ "ft_cos_X20_tau2_vs0p1_Y20_avg3": {
+  "name": "ft_cos_X20_tau2_vs0p1_Y20_avg3",
+  "arm": "cos_X20_tau2_vs0p1",
+  "y": 20,
+  "run_id": "nvmmnzhm",
+  "url": "https://forge.coreweave.com/wandb/mr_spongebob/trajcast_md17/runs/nvmmnzhm",
+  "summary": {
+   "best_loss": 0.05926364163557688,
+   "final_val_loss": 0.05992582564552625,
+   "final_train_loss": 0.0035965001055349908,
+   "final_val_mae_displacements": 0.1308522274096807,
+   "final_val_mae_update_velocities": 0.18940127889315286,
+   "eval/ade_mean": 0.10248684386412303,
+   "eval/fde_mean": 0.15418103833993277,
+   "eval/ade_std_across_seeds": 0.0019604466468939722,
+   "eval/fde_std_across_seeds": 0.004264606209858736,
+   "eval/ade_valid_mean": 0.10248684386412303,
+   "eval/fde_valid_mean": 0.15418103833993277,
+   "eval/valid_seeds": 3,
+   "eval/nan_windows_total": 0,
+   "eval/exploded_windows_total": 0,
+   "avg_seeds": [
+    100,
+    101,
+    102
+   ],
+   "avg_seed_count": 3,
+   "source_experiments": [
+    "ft_cos_X20_tau2_vs0p1_Y20_s100",
+    "ft_cos_X20_tau2_vs0p1_Y20_s101",
+    "ft_cos_X20_tau2_vs0p1_Y20_s102"
+   ],
+   "aggregation": "mean over seeds 100,101,102 from local logs",
+   "uploaded_from_local": true,
+   "epoch": 99,
+   "lr": 0.003000000026077032,
+   "num_parameters": 3087528,
+   "training_time_s_mean": 202.30875746409097
+  }
+ },
+ "ft_cos_X20_tau2_vs0p5_Y40_avg3": {
+  "name": "ft_cos_X20_tau2_vs0p5_Y40_avg3",
+  "arm": "cos_X20_tau2_vs0p5",
+  "y": 40,
+  "run_id": "qyb5gxc6",
+  "url": "https://forge.coreweave.com/wandb/mr_spongebob/trajcast_md17/runs/qyb5gxc6",
+  "summary": {
+   "best_loss": 0.0419678178926309,
+   "final_val_loss": 0.044546383122603096,
+   "final_train_loss": 0.001223420297416548,
+   "final_val_mae_displacements": 0.10969971865415573,
+   "final_val_mae_update_velocities": 0.15668230752150217,
+   "eval/ade_mean": 0.08754128714402516,
+   "eval/fde_mean": 0.13121560215950012,
+   "eval/ade_std_across_seeds": 0.002224596362656318,
+   "eval/fde_std_across_seeds": 0.004815353224873419,
+   "eval/ade_valid_mean": 0.08754128714402516,
+   "eval/fde_valid_mean": 0.13121560215950012,
+   "eval/valid_seeds": 3,
+   "eval/nan_windows_total": 0,
+   "eval/exploded_windows_total": 0,
+   "avg_seeds": [
+    100,
+    101,
+    102
+   ],
+   "avg_seed_count": 3,
+   "source_experiments": [
+    "ft_cos_X20_tau2_vs0p5_Y40_s100",
+    "ft_cos_X20_tau2_vs0p5_Y40_s101",
+    "ft_cos_X20_tau2_vs0p5_Y40_s102"
+   ],
+   "aggregation": "mean over seeds 100,101,102 from local logs",
+   "uploaded_from_local": true,
+   "epoch": 99,
+   "lr": 0.003000000026077032,
+   "num_parameters": 3087528,
+   "training_time_s_mean": 287.42301257451373
+  }
+ }
+}

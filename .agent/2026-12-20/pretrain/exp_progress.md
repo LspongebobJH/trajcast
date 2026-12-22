@@ -158,3 +158,11 @@
   focused tests: 89 tests OK in 440.187s (exit 0); changed-module rerun 80
   tests OK in 235.120s; earlier full suite 298 tests: only 3 known baseline
   errors.
+- **2026-12-22 11-38 HKT**: Uploaded 95 seed-averaged finetuning runs
+  `ft_<arm>_Y<y>_avg3` to `mr_spongebob/trajcast_md17` (group/tag `avg3`),
+  averaging epochs over seeds 100/101/102 from local TensorBoard/log/eval files
+  without changing original per-seed wandb runs or local logs. Script
+  `.agent/2026-12-20/pretrain/upload_avg3_wandb.py`; manifest
+  `avg3_wandb_runs.json` has 95 unique run IDs/URLs; verified all 95 runs
+  finished via wandb API. Also generated no-baseline copies of finetuning
+  figures (`*_no_baseline.png`).
