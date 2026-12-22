@@ -103,6 +103,11 @@
   best val MSE range 0.9974 (`X100_tau2_vs0.5`) to 1.7422 (`X20_tau2_vs0.5`).
   Updated exp_report registry (all cosine rows DONE with values) and marked the
   cosine checklist item complete.
+- **2026-12-22 09-29 HKT**: Finetuning sweep COMPLETE: 282/282 new runs DONE
+  (0 failed). Y=20 summary: best cos_X60_tau0_vs0p5 ADE 0.08331±0.00292 / FDE
+  0.12737±0.00529; baseline Y20 seeds 100/102 rolled out/exploded (1/9 windows,
+  seed102 max coord ~2e13); all cosine arms clean. Recorded email
+  `baseline-y20-explosion.md`, progress file 2026-12-22, and exp_report results.
 - **2026-12-22 08-35 HKT**: Y=40 finetuning evals complete (57/57) with one baseline seed anomaly: `ft_base_Y40_s100` has 8/1000 exploded test windows (max coord 5173 Å, ADE 0.8745) though validation was finite; other baseline seeds normal (ADE 0.102/0.117). Recorded in email `emails/2026-12-22/baseline-y40-explosion.md`; no cosine arm exploded at any Y. Y=20 running.
 - **2026-12-22 08-33 HKT**: Y=40 finetuning COMPLETE (57 new runs, 0 failed,
   0 NaN/exploded); best `cos_X60_tau0_vs0p5` ADE 0.07189±0.00044 / FDE 0.10918±0.00063;
@@ -144,3 +149,12 @@
   tagged `uploaded_from_local`. Local curves:
   `figs/cosine_lr_pilots.png`, `figs/cosine_lr_pilots.txt`. PAUSED awaiting
   user lr selection before launching cosine sweep.
+- **2026-12-22 09-43 HKT**: FINAL REPORT COMPLETE: generated output 1 figures
+  (`figs/val_loss_Y{100,80,60,40,20}.png`), output 2 figures
+  (`figs/finetune_metrics_vs_Y_cosine.png`, `figs/finetune_metrics_vs_Y.png`),
+  `figs/pretrain_val_mse.png`, `figs/results.json`, `report_tables.md`; updated
+  `exp_report.md` Results/observations/convergence and Figures explanations;
+  all checklist items complete with evidence; `task.md` unchanged. Final
+  focused tests: 89 tests OK in 440.187s (exit 0); changed-module rerun 80
+  tests OK in 235.120s; earlier full suite 298 tests: only 3 known baseline
+  errors.
