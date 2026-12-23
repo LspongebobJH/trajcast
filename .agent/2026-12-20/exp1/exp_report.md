@@ -93,6 +93,78 @@ lr=1e-3 has the lower final validation loss for every molecule, so starting
 lr=1e-3 is used for all 18-arm pretraining sweeps (matching the reference
 cosine choice). Summary JSON: `logs/trajcast_exp1/probe/probe_summary.json`.
 
+## Time estimation
+
+Measured/estimated runtime budget (HKT; updated 2026-12-23 13:52 while
+pretraining is running):
+
+### Pretraining
+
+Per-run duration = 5000 steps x measured bs512 + 8 workers + pinned-memory
+step time from the per-molecule benchmark, plus ~3% for validation:
+
+| molecule | step time (s) | per-run time | 18-run GPU-h |
+|---|---|---|---|
+| aspirin | 0.676 | 58.0 min | 17.4 |
+| benzene | 0.334 | 28.6 min | 8.6 |
+| ethanol | 0.216 | 18.6 min | 5.6 |
+| malonaldehyde | 0.214 | 18.4 min | 5.5 |
+| naphthalene | 0.571 | 49.0 min | 14.7 |
+| salicylic | 0.486 | 41.7 min | 12.5 |
+| toluene | 0.452 | 38.8 min | 11.6 |
+
+Total 126 runs = 75.9 GPU-h. Perfect packing on 14 GPUs = 5.42 h; queue-order
+list scheduling with 14 workers = 5.65 h. Pretraining started 13:16 HKT, so
+estimated completion ~18:54 HKT if no failures/retries (first wave aspirin
+X=100 arms ~0.67 s/step, running as expected).
+
+### Finetuning
+
+Estimate from 1995 runs (57 arm-seed pairs x 5 Y x 7 molecules): train
+batches/epoch from `(N_Y-1)*interval+29` transitions / 128; validation batches
+`ceil(val_transitions/1024)` every epoch; 100 epochs. Per-batch time assumed
+0.16 s for training and 0.055 s for validation at uracil edge density, scaled
+by molecule edges/atom relative to uracil (10.67); evaluation ~1 min/run.
+Excludes model-init/dataloader startup (~5-10 s/run).
+
+| molecule | Y=100 train batches | val batches | est. GPU-h | est. avg run |
+|---|---|---|---|---|
+| aspirin | 79 | 5 | 90.1 | 19.0 min |
+| benzene | 274 | 12 | 225.1 | 47.4 min |
+| ethanol | 235 | 11 | 142.4 | 30.0 min |
+| malonaldehyde | 430 | 20 | 256.7 | 54.0 min |
+| naphthalene | 118 | 7 | 131.6 | 27.7 min |
+| salicylic | 118 | 7 | 120.2 | 25.3 min |
+| toluene | 196 | 9 | 190.6 | 40.1 min |
+
+Total estimated ~1157 GPU-h: ~3.44 days wall on 14 GPUs with one worker per
+GPU, ~1.72 days ideal with 2 concurrent workers per GPU (to be calibrated on
+the H200s after pretraining; memory per finetuning process is roughly
+3-12 GB depending on molecule, so 2+ per GPU is feasible). Actual per-molecule
+step timings will be measured from early runs and this table will be updated.
+
+### Combined per-molecule time (pretrain + finetune)
+
+Pretrain = 18 runs (per-run time above, including ~3% eval overhead);
+finetune = 285 runs (estimate above). Wall-time columns assume the molecule is
+the only one running on the 14 GPUs; share is its fraction of the total
+~1232.7 GPU-h.
+
+| molecule | pretrain GPU-h | finetune GPU-h | total GPU-h | share | wall 14 GPUs (1/GPU) | wall 14 GPUs (2/GPU ideal) |
+|---|---:|---:|---:|---:|---:|---:|
+| aspirin | 17.4 | 90.1 | 107.5 | 8.7% | 0.32 d | 0.16 d |
+| benzene | 8.6 | 225.1 | 233.7 | 19.0% | 0.70 d | 0.35 d |
+| ethanol | 5.6 | 142.4 | 148.0 | 12.0% | 0.44 d | 0.22 d |
+| malonaldehyde | 5.5 | 256.7 | 262.2 | 21.3% | 0.78 d | 0.39 d |
+| naphthalene | 14.7 | 131.6 | 146.3 | 11.9% | 0.44 d | 0.22 d |
+| salicylic | 12.5 | 120.2 | 132.7 | 10.8% | 0.40 d | 0.20 d |
+| toluene | 11.6 | 190.6 | 202.3 | 16.4% | 0.60 d | 0.30 d |
+| **total** | **75.9** | **1156.7** | **1232.7** | 100% | **3.67 d** | **1.83 d** |
+
+Per-molecule total time is dominated by finetuning (84–98% of each molecule's
+GPU-h); malonaldehyde and benzene are the largest (262.2 and 233.7 GPU-h)
+because of their large GeoTDM train/val transition counts.
+
 ## Pretraining
 
 Per molecule `(X, tau, v_scale)` in
