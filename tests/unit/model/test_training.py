@@ -1,10 +1,12 @@
 import glob
 import os
 import shutil
+import tempfile
 import unittest
 from typing import Dict
 
 import torch
+import yaml
 
 from trajcast.data._keys import (
     ATOM_TYPE_EMBEDDING_KEY,
@@ -473,6 +475,38 @@ class TestTrainerTrain(unittest.TestCase):
             "tests/unit/model/data/tb_log",
         ]:
             shutil.rmtree(direc)
+
+    def test_no_checkpoint_files_keeps_best_state_in_memory(self):
+        with open("tests/unit/model/data/config_nosched.yaml") as f:
+            conf = yaml.safe_load(f)
+        with tempfile.TemporaryDirectory() as tmp:
+            conf["training"]["num_epochs"] = 2
+            conf["training"]["scheduler"] = None
+            conf["training"]["scheduler_settings"] = None
+            conf["training"]["chained_scheduler_hp"] = None
+            conf["training"]["tensorboard_settings"]["log_dir"] = os.path.join(
+                tmp, "tb_log"
+            )
+            conf["training"]["checkpoint_settings"] = {
+                "root": os.path.join(tmp, "checkpoints"),
+                "interval": 1,
+                "keep_latest": False,
+                "save": False,
+                "save_final_model": False,
+            }
+            experiment = Trainer(config=conf)
+            experiment.train()
+            self.assertFalse(os.path.exists(os.path.join(tmp, "checkpoints")))
+            self.assertFalse(os.path.exists(os.path.join(tmp, "model_params.pt")))
+            self.assertIsNotNone(experiment.best_model_state)
+            self.assertIsNotNone(experiment.best_epoch)
+            self.assertEqual(
+                set(experiment.best_model_state.keys()),
+                set(experiment.model.state_dict().keys()),
+            )
+            self.assertTrue(
+                os.path.exists(os.path.join(tmp, "logs"))
+            )
 
 
 if __name__ == "__main__":

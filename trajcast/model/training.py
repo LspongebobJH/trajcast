@@ -117,6 +117,14 @@ class Trainer:
                 self.checkpoint_settings["root"] = os.path.join(
                     os.getcwd(), "checkpoints"
                 )
+        self.save_checkpoints = bool(
+            self.checkpoint_settings.get("save", True)
+        )
+        self.save_final_model = bool(
+            self.checkpoint_settings.get("save_final_model", True)
+        )
+        self.best_model_state = None
+        self.best_epoch = None
 
         # - the dataset
         self.dataset = AtomicGraphDataset(**self.config["data"])
@@ -461,7 +469,8 @@ class Trainer:
         loss_val = 0.0
         train_start = time.time()
 
-        os.makedirs(self.checkpoint_settings["root"], exist_ok=True)
+        if self.save_checkpoints:
+            os.makedirs(self.checkpoint_settings["root"], exist_ok=True)
 
         while epoch < self.num_epochs:
             epoch_start = time.time()
@@ -517,25 +526,32 @@ class Trainer:
 
             if loss_val and loss_val <= best_loss:
                 best_loss = loss_val
+                self.best_model_state = {
+                    key: value.detach().cpu().clone()
+                    for key, value in self.model.state_dict().items()
+                }
+                self.best_epoch = epoch
 
                 logging.info("Saving new best model!")
 
-                # Delete old one if exists
-                old_best_path = glob.glob(
-                    os.path.join(self.checkpoint_settings["root"], "best*")
-                )
-                if old_best_path:
-                    os.remove(old_best_path[0])
+                if self.save_checkpoints:
+                    # Delete old one if exists
+                    old_best_path = glob.glob(
+                        os.path.join(self.checkpoint_settings["root"], "best*")
+                    )
+                    if old_best_path:
+                        os.remove(old_best_path[0])
 
-                torch.save(
-                    self.model.state_dict(),
-                    os.path.join(
-                        self.checkpoint_settings["root"], f"best_model_epoch-{epoch}.pt"
-                    ),
-                )
+                    torch.save(
+                        self.model.state_dict(),
+                        os.path.join(
+                            self.checkpoint_settings["root"],
+                            f"best_model_epoch-{epoch}.pt",
+                        ),
+                    )
 
             # generate checkpoints and save loss to logging
-            if epoch % checkpoint_interval == 0:
+            if self.save_checkpoints and epoch % checkpoint_interval == 0:
 
                 best_loss = 0 if loss_val is None else best_loss
 
@@ -551,15 +567,20 @@ class Trainer:
 
         logging.info("Training done.")
         path_to_model = os.path.join(os.path.dirname(log_dir), "model_params.pt")
-        torch.save(self.model.state_dict(), path_to_model)
-        logging.info(f"Final model saved to {path_to_model}.")
+        if self.save_final_model:
+            torch.save(self.model.state_dict(), path_to_model)
+            logging.info(f"Final model saved to {path_to_model}.")
+        else:
+            logging.info("Skipping final model save.")
+            path_to_model = None
 
         if self.wandb_run is not None:
             import wandb
 
             wandb.summary["num_parameters"] = n_params
             wandb.summary["training_time_s"] = time.time() - train_start
-            wandb.summary["final_model_path"] = path_to_model
+            if path_to_model is not None:
+                wandb.summary["final_model_path"] = path_to_model
             wandb.summary["best_loss"] = float(best_loss) if best_loss is not None else None
             wandb.finish()
             self.wandb_run = None
