@@ -67,7 +67,7 @@ Only a weak correspondence overall, mostly at high finetuning data. Lower pretra
 # User Message 15-50
 draw figures: for each table, draw the validation loss curve, with X as the step and Y the valid loss, and each curve correspond to tau=0 / 1 /2 under a combination of X and Y. Y using log-scale. The figure legends add ADE metric.
 
-# Agent Message 15-54 HKT - unread
+# Agent Message 15-54 HKT
 
 Added 15 validation-loss figures, one per (X, Y) table, in `figs/val_loss_table_X{X}_Y{Y}.png`. Each plots the 3-seed mean finetuning validation loss versus optimizer steps with log-scale y-axis for τ=0, 1, 2, using the v_scale selected per τ for that table; each legend also lists that curve's ADE and selected v_scale.
 
@@ -80,5 +80,31 @@ Added 15 validation-loss figures, one per (X, Y) table, in `figs/val_loss_table_
 - Curves: 3-seed mean validation loss (`val_loss_mean`) vs finetuning optimizer steps (`steps` from `figs/results.json`); y-axis is log-scale.
 - For each (X, Y, τ), the curve uses the same arm selected for the report table: lower final validation loss between v_scale = 0.1 and 0.5. Legend format: `τ=<τ> (v_scale=<vs>, ADE=<mean ADE>)`, where ADE is the table's 3-seed mean ADE for that arm.
 - Script: `.agent/2026-12-20/pretrain/plot_table_val_loss.py`; also documented in `exp_report.md` Figures section. Baseline is not included in these per-table τ comparison figures.
+
+</details>
+
+# User Message 22-29 HKT
+Based on figure .agent/2026-12-20/pretrain/figs/finetune_metrics_vs_Y_cosine_no_baseline_best_ade_vscale.png, add one more figure: for each figure, there are two curves spanning different tau. Each point correspond to one X-Y-tau-metric, where metric can be best validation loss, ADE and FDE. we previously view v_scale as hyperparameter and picking the one with best validation loss. Now, we also view tau as a hyperparameter, and pick the one with best pretraining final-epoch loss. Then each point is X-Y-metric. We only draw first three rows, each figure has only two curves, one is our method and another one is baseline black curve. Y-axis is log. curve legend must show selected v_scale and tau.
+
+# Agent Message 22-51 HKT - unread
+
+Added the requested figure in `figs/finetune_metrics_vs_Y_cosine_with_baseline_log_selected_tau_vscale.png`. It has 3 rows (ADE, FDE, best validation loss) x 3 columns (X=100/60/20), log-scale y-axis, and two curves per panel: our method (blue) and baseline (black). Each method point uses the single arm selected per (X, Y) by first picking v_scale with the best finetuning validation loss, then picking τ with the best pretraining final-epoch loss. The legend shows the selected τ and v_scale for each column.
+
+| X | Selected τ, v_scale | Pretraining final-epoch loss |
+|---|---|---|
+| 100% | τ=2, v_scale=0.5 (all Y) | 0.992 |
+| 60% | τ=0, v_scale=0.5 (Y=40-100); τ=2, v_scale=0.1 (Y=20) | 1.180; 1.128 |
+| 20% | τ=1, v_scale=0.1 (all Y) | 1.156 |
+
+## Details
+
+<details>
+<summary>Technical details</summary>
+
+- Figure file: `.agent/2026-12-20/pretrain/figs/finetune_metrics_vs_Y_cosine_with_baseline_log_selected_tau_vscale.png`.
+- Selection procedure: for each `(X, Y, τ)`, compare `v_scale ∈ {0.1, 0.5}` by 3-seed mean finetuning `best_val_loss` (per-seed `best_val_loss` from `figs/results.json`; tie → smaller v_scale). Then for each `(X, Y)`, compare the three selected arms by pretraining final-epoch train loss (`pretrain[arm].train_loss[-1]`, last eval record at step 5000; tie → smaller τ). Note the base figure used best-ADE v_scale; this new figure follows your stated rule of best validation loss for v_scale.
+- Pretraining final-epoch loss values used: X=100 τ=2/vs0.5 0.9920 (τ=0/vs0.5 1.1102); X=60 τ=0/vs0.5 1.1798 vs τ=2/vs0.1 1.1285 (only Y=20 where the selected τ=2 arm uses v_scale=0.1); X=20 τ=1/vs0.1 1.1556 (τ=0/vs0.1 1.5111; τ=2/vs0.5 1.7377 at Y=60-20). For all arms final-epoch pretraining val loss equals best pretraining val loss, so selecting by final val loss gives the same τ choices.
+- Curves are 3-seed mean (error bars = sd over seeds) of `ade_mean`, `fde_mean`, `best_val_loss`. Baseline is the no-pretraining arm (valid-seed mean, falling back to raw mean), black curve, no error bars. y-axis log scale; x-axis Y = 20..100.
+- Code: new `plot_metrics_vs_y_selected_tau_vscale` + `select_best_tau_vscale` in `plot_results.py`, called from `main()`; documentation updated in `exp_report.md` → Figures and explanations.
 
 </details>

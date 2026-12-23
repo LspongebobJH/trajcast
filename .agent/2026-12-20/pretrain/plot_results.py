@@ -14,6 +14,14 @@ Outputs in .agent/2026-12-20/pretrain/figs/:
 - val_loss_Y{Y}_no_baseline.png and
   finetune_metrics_vs_Y_{constant,cosine}_no_baseline.png: copies without the
   baseline curve (pretrained curves only).
+- finetune_metrics_vs_Y_cosine_with_baseline_log_selected_tau_vscale.png:
+  3x3 grid (rows ADE/FDE/best val loss, columns X) vs Y, log y, baseline
+  plus one method curve selected per (X, Y) by best finetuning val loss
+  (v_scale) and pretraining final-epoch train loss (tau).
+- finetune_metrics_vs_Y_cosine_no_baseline_selected_tau_vscale.png:
+  3x3 grid (rows ADE/FDE/best val loss, columns X) vs Y, linear y, no
+  baseline, one method curve selected per (X, Y) with the same rule as
+  finetune_metrics_vs_Y_cosine_with_baseline_log_selected_tau_vscale.png.
 - results.json: all curves, metrics and summary tables.
 """
 
@@ -735,6 +743,299 @@ def plot_metrics_vs_y_best_ade_vscale(
     return path
 
 
+def _seed_mean(entry, key):
+    vals = [
+        m[key]
+        for m in entry.get("seeds", [])
+        if m.get(key) is not None
+    ]
+    if not vals:
+        return None
+    return float(np.mean(vals))
+
+
+def _seed_std(entry, key):
+    vals = [
+        m[key]
+        for m in entry.get("seeds", [])
+        if m.get(key) is not None
+    ]
+    if not vals:
+        return None
+    return float(np.std(vals, ddof=1)) if len(vals) > 1 else 0.0
+
+
+def _pretrain_final_train(pt_entry):
+    vals = [
+        v for v in pt_entry.get("train_loss", []) if v is not None
+    ]
+    return float(vals[-1]) if vals else None
+
+
+def select_best_tau_vscale(data, x):
+    """Select (tau, v_scale) per (X, Y) for the cosine arms.
+
+    For each (X, Y, tau), pick the v_scale in VS_VALUES with the lowest
+    3-seed mean finetuning best validation loss. Then, for each (X, Y), pick
+    the tau whose selected arm has the lowest pretraining final-epoch train
+    loss. Returns {y: {"tau": tau, "vs": vs, "arm": arm}}.
+    """
+    selected = {}
+    for y in sorted(Y_VALUES):
+        y_data = data["finetune"].get(str(y), {})
+        candidates = []
+        for tau in TAU_VALUES:
+            best = None
+            for vs in VS_VALUES:
+                arm = arm_id(x, tau, vs, "cos_")
+                entry = y_data.get(arm)
+                if not entry:
+                    continue
+                bvl = _seed_mean(entry, "best_val_loss")
+                if bvl is None:
+                    continue
+                if best is None or (bvl, vs) < (best[0], best[1]):
+                    best = (bvl, vs, arm)
+            if best is None:
+                continue
+            pt_entry = data["pretrain"].get(best[2])
+            if not pt_entry:
+                continue
+            pt_final = _pretrain_final_train(pt_entry)
+            if pt_final is None:
+                continue
+            candidates.append((pt_final, tau, best[1], best[2]))
+        if not candidates:
+            continue
+        _, tau, vs, arm = min(candidates, key=lambda c: (c[0], c[1]))
+        selected[y] = {"tau": tau, "vs": vs, "arm": arm}
+    return selected
+
+
+def _selection_label(selected):
+    groups = {}
+    for y in sorted(selected):
+        key = (selected[y]["tau"], selected[y]["vs"])
+        groups.setdefault(key, []).append(y)
+    if len(groups) == 1:
+        (tau, vs) = next(iter(groups))
+        return f"Ours: τ={tau}, v_scale={vs}"
+    parts = []
+    for (tau, vs), ys in groups.items():
+        if len(ys) == len(selected):
+            rng = ""
+        elif len(ys) == 1:
+            rng = f" (Y={ys[0]})"
+        else:
+            rng = f" (Y={ys[0]}-{ys[-1]})"
+        parts.append(f"• τ={tau}, v_scale={vs}{rng}")
+    return "Ours:\n" + "\n".join(parts)
+
+
+def plot_metrics_vs_y_selected_tau_vscale(data, outdir):
+    """Metric-vs-Y figure with v_scale selected by best val loss and tau by
+    pretraining final-epoch loss, log y-axis, and baseline included.
+    """
+    metrics = [
+        (
+            "ade_mean",
+            ("ade_mean_valid_mean", "ade_mean_mean"),
+            "Test ADE (lower is better)",
+        ),
+        (
+            "fde_mean",
+            ("fde_mean_valid_mean", "fde_mean_mean"),
+            "Test FDE (lower is better)",
+        ),
+        (
+            "best_val_loss",
+            ("best_val_loss_valid_mean", "best_val_loss_mean"),
+            "Best validation loss (lower is better)",
+        ),
+    ]
+    fig, axes = plt.subplots(
+        len(metrics),
+        len(X_VALUES),
+        figsize=(14.0, 10.0),
+        facecolor=SURFACE,
+    )
+    for col, x in enumerate(X_VALUES):
+        selected = select_best_tau_vscale(data, x)
+        ours_label = _selection_label(selected) if selected else "Ours"
+        for row, (metric, base_keys, title) in enumerate(metrics):
+            ax = axes[row][col]
+            style_axes(ax)
+            base_xs, base_ys = [], []
+            for y in sorted(Y_VALUES):
+                base_entry = data["finetune"].get(str(y), {}).get(BASE_ARM)
+                if not base_entry:
+                    continue
+                bsum = base_entry["summary"]
+                val = None
+                for key in base_keys:
+                    if key in bsum:
+                        val = bsum[key]
+                        break
+                if val is None:
+                    continue
+                base_xs.append(y)
+                base_ys.append(float(val))
+            if base_xs:
+                ax.plot(
+                    base_xs,
+                    base_ys,
+                    color=BASE_COLOR,
+                    linewidth=2.2,
+                    marker="o",
+                    markersize=4,
+                    label="Baseline (no pretraining)",
+                    zorder=5,
+                )
+            xs, ys, errs = [], [], []
+            for y in sorted(selected):
+                entry = data["finetune"][str(y)].get(selected[y]["arm"])
+                if not entry:
+                    continue
+                mean = _seed_mean(entry, metric)
+                if mean is None:
+                    continue
+                xs.append(y)
+                ys.append(mean)
+                errs.append(_seed_std(entry, metric) or 0.0)
+            if xs:
+                ax.errorbar(
+                    xs,
+                    ys,
+                    yerr=errs,
+                    color=COLORS[0],
+                    linewidth=1.8,
+                    marker="o",
+                    markersize=4,
+                    capsize=2,
+                    label=ours_label,
+                    zorder=4,
+                )
+            ax.set_yscale("log")
+            ax.set_xticks(sorted(Y_VALUES))
+            if row == 0:
+                ax.set_title(f"X = {x}%", color=INK, fontsize=10)
+                ax.legend(
+                    frameon=False,
+                    fontsize=7,
+                    labelcolor=INK2,
+                    loc="best",
+                )
+            if col == 0:
+                ax.set_ylabel(title, color=INK2, fontsize=8)
+            if row == len(metrics) - 1:
+                ax.set_xlabel(
+                    "Finetuning data fraction Y (%)", color=INK2, fontsize=8
+                )
+    fig.suptitle(
+        "Finetuning test metrics vs Y (cosine LR, with baseline; log y; "
+        "v_scale selected by best val loss per τ, τ selected by pretraining "
+        "final-epoch loss)",
+        color=INK,
+        fontsize=10,
+    )
+    fig.tight_layout(rect=(0, 0, 1, 0.97))
+    path = os.path.join(
+        outdir,
+        "finetune_metrics_vs_Y_cosine_with_baseline_log_"
+        "selected_tau_vscale.png",
+    )
+    fig.savefig(path, dpi=160, facecolor=SURFACE)
+    plt.close(fig)
+    return path
+
+
+def plot_metrics_vs_y_selected_tau_vscale_no_baseline(data, outdir):
+    """Metric-vs-Y figure (ADE/FDE/best val loss) with the same per-(X, Y)
+    selection as plot_metrics_vs_y_selected_tau_vscale, but without the
+    baseline and on a linear y-axis.
+    """
+    metrics = [
+        (
+            "ade_mean",
+            "Test ADE (lower is better)",
+        ),
+        (
+            "fde_mean",
+            "Test FDE (lower is better)",
+        ),
+        (
+            "best_val_loss",
+            "Best validation loss (lower is better)",
+        ),
+    ]
+    fig, axes = plt.subplots(
+        len(metrics),
+        len(X_VALUES),
+        figsize=(14.0, 10.0),
+        facecolor=SURFACE,
+    )
+    for col, x in enumerate(X_VALUES):
+        selected = select_best_tau_vscale(data, x)
+        ours_label = _selection_label(selected) if selected else "Ours"
+        for row, (metric, title) in enumerate(metrics):
+            ax = axes[row][col]
+            style_axes(ax)
+            xs, ys, errs = [], [], []
+            for y in sorted(selected):
+                entry = data["finetune"][str(y)].get(selected[y]["arm"])
+                if not entry:
+                    continue
+                mean = _seed_mean(entry, metric)
+                if mean is None:
+                    continue
+                xs.append(y)
+                ys.append(mean)
+                errs.append(_seed_std(entry, metric) or 0.0)
+            if xs:
+                ax.errorbar(
+                    xs,
+                    ys,
+                    yerr=errs,
+                    color=COLORS[0],
+                    linewidth=1.8,
+                    marker="o",
+                    markersize=4,
+                    capsize=2,
+                    label=ours_label,
+                    zorder=4,
+                )
+            ax.set_xticks(sorted(Y_VALUES))
+            if row == 0:
+                ax.set_title(f"X = {x}%", color=INK, fontsize=10)
+                ax.legend(
+                    frameon=False,
+                    fontsize=7,
+                    labelcolor=INK2,
+                    loc="best",
+                )
+            if col == 0:
+                ax.set_ylabel(title, color=INK2, fontsize=8)
+            if row == len(metrics) - 1:
+                ax.set_xlabel(
+                    "Finetuning data fraction Y (%)", color=INK2, fontsize=8
+                )
+    fig.suptitle(
+        "Finetuning test metrics vs Y (cosine LR, no baseline; "
+        "v_scale selected by best val loss per τ, τ selected by pretraining "
+        "final-epoch loss)",
+        color=INK,
+        fontsize=10,
+    )
+    fig.tight_layout(rect=(0, 0, 1, 0.97))
+    path = os.path.join(
+        outdir,
+        "finetune_metrics_vs_Y_cosine_no_baseline_selected_tau_vscale.png",
+    )
+    fig.savefig(path, dpi=160, facecolor=SURFACE)
+    plt.close(fig)
+    return path
+
+
 def plot_metrics_vs_y_best(data, outdir):
     metrics = [
         ("ade_mean", "Test ADE (lower is better)"),
@@ -933,6 +1234,10 @@ def main():
                 args.outdir,
                 include_baseline=True,
                 log_y=True,
+            )
+            plot_metrics_vs_y_selected_tau_vscale(data, args.outdir)
+            plot_metrics_vs_y_selected_tau_vscale_no_baseline(
+                data, args.outdir
             )
         if any(
             kind_available_in_finetune(data, prefix)

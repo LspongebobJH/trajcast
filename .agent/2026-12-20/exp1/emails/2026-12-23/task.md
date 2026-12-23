@@ -59,7 +59,11 @@ ssh -CAXY -i ~/.ssh/id_pjlab_1 train-88118853-6w7vc.lijiahang.ailab-chemagent.po
 
 </details>
 
-# Agent Message 14-26 HKT - unread
+# User Message 14-26 HKT
+
+When you will check whether 2 workers / GPU is possible?
+
+# Agent Message 14-26 HKT
 
 I will check 2 workers/GPU **right after the current pretraining queue finishes
 (~15:45 HKT)** and before launching the 300-run finetuning sweep. It is a short
@@ -91,6 +95,4 @@ choose 2 workers/GPU (~6.5 h) or fall back to 1 worker/GPU (~12.7 h).
 </details>
 
 
-# User Message 14-26 HKT
-
-When you will check whether 2 workers / GPU is possible?
+# 
