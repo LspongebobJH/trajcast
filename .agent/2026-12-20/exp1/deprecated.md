@@ -17,8 +17,9 @@ experiment but were left on disk (no deletions):
 - `logs/trajcast_exp1/probe/bench_*.json` and
   `logs/trajcast_exp1/probe/probe_summary.json` probes for molecules other
   than aspirin/salicylic remain as history, out of current scope.
-- `logs/trajcast_exp1/queues/pretrain/failed/` — 8 killed out-of-scope job
-  entries with `.error.txt` (v_scale=0.5 aspirin arms and benzene arms).
+- `logs/trajcast_exp1/queues/pretrain/cancelled/failed_out_of_scope/` —
+  killed out-of-scope job entries with `.error.txt` moved here from `failed/`
+  (8 jobs: v_scale=0.5 aspirin arms and benzene arms).
 - Prior probe/pre-training jobs for other molecules were already run before the
   scope reduction; their outputs are left untouched and excluded from report
   results.

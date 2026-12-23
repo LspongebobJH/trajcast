@@ -198,14 +198,28 @@ v_scale=0.1 only; 9 pretraining arms + baseline per molecule):
   aspirin, 41.7 min salicylic). Finetuning list schedule on 10 GPUs: 11.07 h
   with 1 worker/GPU (ideal 11.07 h; total 110.67 GPU-h / 10), or 5.56 h with
   2 workers/GPU (20 workers; ideal scaling).
-- Current progress at 14:24 HKT: 7/9 aspirin pretraining arms done, 2 aspirin
-  arms + 8 salicylic arms running, 1 salicylic arm pending; remaining
-  pretraining ~1.4 h (salicylic 41.7 min per run + one queued slot). Then
-  finetuning estimated ~11.07 h (1/GPU) or ~5.56 h (2/GPU ideal) on 10 GPUs.
 - Per-run finetuning estimates (aspirin Y=100/80/60/40/20): 30.4/24.6/19.1/13.3/7.5
   min; salicylic: 40.9/32.9/25.3/17.7/9.7 min.
+- **2-workers/GPU calibration (15:08 HKT, chem4a GPU0)**: aspirin Y20 bs128
+  lr3e-3 2 epochs; single run wall 74.0 s / epoch [15.29, 12.09] s; pair run
+  wall 86.1 s / epoch [[18.66, 16.90], [18.17, 16.91]] s; peak GPU memory
+  96,495 MiB (< 143.8 GB); two-job throughput vs single = 1.37x. **Feasible;
+  finetuning will use 2 workers/GPU.** Revised finetune wall = 110.67 GPU-h /
+  (10 x 1.37) = 8.08 h (vs 11.07 h at 1/GPU); total reduced package = 1.66 h
+  pretrain + 8.08 h finetune = 9.74 h; remaining after pretraining ~8.6 h.
+  Calibration JSON: `logs/trajcast_exp1/probe/wpg_calibration.json`.
+- Current progress at 15:12 HKT: 17/18 desired pretraining arms DONE with
+  finite `final_model.pt`; only `PT_cos_salicylic_X20_tau2_vs0p1` running
+  (step 1200/5000); ETA ~15:44 HKT. Anomaly: aspirin X20 v_scale=0.1 arms
+  finished with exploded validation losses while train loss decreased (finite
+  weights; see `emails/2026-12-23/aspirin-x20-val-explosion.md`).
 - Free machine: `chem4b` = `train-88118853-6w7vc.lijiahang.ailab-chemagent.pod@h.pjlab.org.cn`
   (4 GPUs) with 0 workers / 0 exp processes verified.
+- Persistent 5-minute heartbeat daemon: `heartbeat_daemon.py` (pid file
+  `logs/trajcast_exp1/heartbeat_daemon.pid`, log
+  `logs/trajcast_exp1/heartbeat.log`, latest
+  `logs/trajcast_exp1/heartbeat_latest.txt`; stop with
+  `touch logs/trajcast_exp1/heartbeat.stop`).
 - Old full-scope time tables above are superseded for the current task but
   kept as historical estimates.
 
