@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Launch remote_worker.py on all five GPU machines via SSH (detached).
+# Launch remote_worker.py on the 10 working GPUs via SSH (detached).
+# chem4b (train-88118853-6w7vc..., 4 GPUs) is intentionally left free for user.
 # Usage: launch_workers.sh <queue-dir> <run-tag> [workers-per-gpu=1]
 set -u
 QUEUE_DIR=${1:?queue dir required}
@@ -18,7 +19,8 @@ PY="$ROOT/.venv/bin/python"
 
 HOSTS=(
   "train-89433358-gmgj2.lijiahang.ailab-chemagent.pod@h.pjlab.org.cn:4:chem4a"
-  "train-88118853-6w7vc.lijiahang.ailab-chemagent.pod@h.pjlab.org.cn:4:chem4b"
+  # chem4b train-88118853-6w7vc.lijiahang.ailab-chemagent.pod@h.pjlab.org.cn
+  # (4 GPUs) is reserved free for user work.
   "train-26850687-7d9k6.lijiahang.ailab-ai4chem.pod@h.pjlab.org.cn:2:ai2a"
   "train-20432845-nfg85.lijiahang.ailab-ai4chem.pod@h.pjlab.org.cn:2:ai2b"
   "train-95682593-l8zm2.lijiahang.ailab-ai4chem.pod@h.pjlab.org.cn:2:ai2c"

@@ -9,11 +9,29 @@ against finetuning data fraction Y for a no-pretraining baseline and a
 pretrained method whose tau and v_scale are selected by the final-epoch
 pretraining training loss.
 
-Latest status: data prepared and verified for all seven molecules; per-molecule
-GPU-utilization benchmarks finished; cosine learning-rate pilots running.
+Latest status (2026-12-23 14:24 HKT): scope reduced by user email 14-00 to
+**aspirin and salicylic only with v_scale=0.1** and **10 working GPUs**
+(chem4b left free). Out-of-scope pending/running experiments were canceled and
+killed; 10 desired pretraining jobs are running and 1 is pending; probes/lr
+pilots completed earlier.
 
 <details>
 <summary>Details</summary>
+
+## Scope update (2026-12-23 14-00 HKT email)
+
+User email `emails/2026-12-23/task.md` reduced the experiment:
+
+- molecules only `aspirin` and `salicylic`;
+- `v_scale` only `0.1` (so per molecule: 3 X × 3 tau × 1 v_scale = 9
+  pretraining arms + baseline = 10 finetuning arms; 18 pretraining runs and
+  300 finetuning runs total);
+- only 10 GPUs working (chem4a 4 GPUs + ai2a/ai2b/ai2c 2 GPUs each);
+  `chem4b` (4 GPUs) stopped and left free:
+  `ssh -CAXY -i ~/.ssh/id_pjlab_1 train-88118853-6w7vc.lijiahang.ailab-chemagent.pod@h.pjlab.org.cn`;
+- out-of-scope pending jobs moved to
+  `logs/trajcast_exp1/queues/pretrain/cancelled/` and running out-of-scope
+  jobs killed (recorded in `deprecated.md`).
 
 ## Data
 
@@ -164,6 +182,32 @@ the only one running on the 14 GPUs; share is its fraction of the total
 Per-molecule total time is dominated by finetuning (84–98% of each molecule's
 GPU-h); malonaldehyde and benzene are the largest (262.2 and 233.7 GPU-h)
 because of their large GeoTDM train/val transition counts.
+
+### Reduced-scope wall time (aspirin + salicylic, v_scale=0.1, 10 GPUs)
+
+Recomputed after the 14-00 HKT email (molecules aspirin/salicylic only,
+v_scale=0.1 only; 9 pretraining arms + baseline per molecule):
+
+| molecule | pretrain runs | pretrain GPU-h | finetune runs | finetune GPU-h | total GPU-h | wall 10 GPUs (1/GPU) | wall 10 GPUs (2/GPU ideal) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| aspirin | 9 | 8.70 | 150 | 47.40 | 56.10 | — | — |
+| salicylic | 9 | 6.25 | 150 | 63.27 | 69.52 | — | — |
+| **total** | **18** | **14.96** | **300** | **110.67** | **125.63** | **12.73 h (0.53 d)** | **6.52 h (0.27 d)** |
+
+- Pretraining wall (list schedule on 10 GPUs): 1.66 h total (per-run 58.0 min
+  aspirin, 41.7 min salicylic). Finetuning list schedule on 10 GPUs: 11.07 h
+  with 1 worker/GPU (ideal 11.07 h; total 110.67 GPU-h / 10), or 5.56 h with
+  2 workers/GPU (20 workers; ideal scaling).
+- Current progress at 14:24 HKT: 7/9 aspirin pretraining arms done, 2 aspirin
+  arms + 8 salicylic arms running, 1 salicylic arm pending; remaining
+  pretraining ~1.4 h (salicylic 41.7 min per run + one queued slot). Then
+  finetuning estimated ~11.07 h (1/GPU) or ~5.56 h (2/GPU ideal) on 10 GPUs.
+- Per-run finetuning estimates (aspirin Y=100/80/60/40/20): 30.4/24.6/19.1/13.3/7.5
+  min; salicylic: 40.9/32.9/25.3/17.7/9.7 min.
+- Free machine: `chem4b` = `train-88118853-6w7vc.lijiahang.ailab-chemagent.pod@h.pjlab.org.cn`
+  (4 GPUs) with 0 workers / 0 exp processes verified.
+- Old full-scope time tables above are superseded for the current task but
+  kept as historical estimates.
 
 ## Pretraining
 

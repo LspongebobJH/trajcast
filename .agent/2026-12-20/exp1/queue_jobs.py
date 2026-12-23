@@ -19,6 +19,7 @@ MOLECULES = [
     "salicylic",
     "toluene",
 ]
+DEFAULT_MOLECULES = ["aspirin", "salicylic"]
 X_VALUES = [100, 60, 20]
 TAU_VALUES = [0, 1, 2]
 VS_VALUES = [0.1, 0.5]
@@ -75,8 +76,6 @@ def existing_queue_exps(queue_dir):
         if not os.path.isdir(d):
             continue
         for filename in os.listdir(d):
-            if not filename.endswith(".json"):
-                continue
             try:
                 with open(os.path.join(d, filename)) as f:
                     job = json.load(f)
@@ -114,7 +113,8 @@ def cmd_pretrain(args):
     if args.params:
         with open(args.params) as f:
             params = json.load(f)
-    molecules = args.molecules or MOLECULES
+    molecules = args.molecules or DEFAULT_MOLECULES
+    vscales = args.vscales or [0.1]
     existing = existing_queue_exps(queue_dir)
     jobs = []
     skipped = 0
@@ -123,7 +123,7 @@ def cmd_pretrain(args):
         cfg.update(params.get(mol, {}))
         for x in X_VALUES:
             for tau in TAU_VALUES:
-                for vs in VS_VALUES:
+                for vs in vscales:
                     exp = pretrain_exp(mol, x, tau, vs)
                     status = os.path.join(
                         ROOT, "logs/trajcast_pretrain", exp, "status.txt"
@@ -176,7 +176,8 @@ def cmd_finetune(args):
         ROOT,
         args.queue_dir or "logs/trajcast_exp1/queues/finetune",
     )
-    molecules = args.molecules or MOLECULES
+    molecules = args.molecules or DEFAULT_MOLECULES
+    vscales = args.vscales or [0.1]
     existing = existing_queue_exps(queue_dir)
     jobs = []
     skipped = 0
@@ -186,7 +187,7 @@ def cmd_finetune(args):
         arms = [("base", None)]
         for x in X_VALUES:
             for tau in TAU_VALUES:
-                for vs in VS_VALUES:
+                for vs in vscales:
                     ckpt = (
                         f"logs/trajcast_pretrain/"
                         f"{pretrain_exp(mol, x, tau, vs)}/final_model.pt"
@@ -282,6 +283,7 @@ def main():
 
     p_pt = sub.add_parser("pretrain")
     p_pt.add_argument("--molecules", nargs="*")
+    p_pt.add_argument("--vscales", type=float, nargs="*")
     p_pt.add_argument("--params", default=None)
     p_pt.add_argument("--queue-dir", default=None)
     p_pt.add_argument("--dry-run", action="store_true")
@@ -289,6 +291,7 @@ def main():
 
     p_ft = sub.add_parser("finetune")
     p_ft.add_argument("--molecules", nargs="*")
+    p_ft.add_argument("--vscales", type=float, nargs="*")
     p_ft.add_argument("--ys", type=int, nargs="*")
     p_ft.add_argument("--queue-dir", default=None)
     p_ft.add_argument("--wandb-mode", default="offline")
