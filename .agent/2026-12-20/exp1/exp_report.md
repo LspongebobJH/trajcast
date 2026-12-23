@@ -9,11 +9,11 @@ against finetuning data fraction Y for a no-pretraining baseline and a
 pretrained method whose tau and v_scale are selected by the final-epoch
 pretraining training loss.
 
-Latest status (2026-12-23 14:24 HKT): scope reduced by user email 14-00 to
+Latest status (2026-12-23 15:45 HKT): scope reduced by user email 14-00 to
 **aspirin and salicylic only with v_scale=0.1** and **10 working GPUs**
-(chem4b left free). Out-of-scope pending/running experiments were canceled and
-killed; 10 desired pretraining jobs are running and 1 is pending; probes/lr
-pilots completed earlier.
+(chem4b left free). All 18 desired pretraining runs are DONE with finite
+final models; the 300-run finetuning queue is running with 2 workers/GPU on
+10 GPUs (19 running, 281 pending at launch).
 
 <details>
 <summary>Details</summary>
