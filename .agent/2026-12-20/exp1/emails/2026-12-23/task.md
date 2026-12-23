@@ -5,7 +5,7 @@ Too many experiments. To save time, reduce experiments to keep following setup:
 * then recompute the Wall time needed for whole experiments.
 * for other experiments, removed. if already running, kill. 
 
-# Agent Message 14-25 HKT - unread
+# Agent Message 14-25 HKT
 
 Reduced the experiments to **aspirin + salicylic, v_scale = 0.1 only**, and
 kept only **10 GPUs** working; **chem4b** is now stopped and left free for you.
@@ -58,3 +58,39 @@ ssh -CAXY -i ~/.ssh/id_pjlab_1 train-88118853-6w7vc.lijiahang.ailab-chemagent.po
   paths.
 
 </details>
+
+# Agent Message 14-26 HKT - unread
+
+I will check 2 workers/GPU **right after the current pretraining queue finishes
+(~15:45 HKT)** and before launching the 300-run finetuning sweep. It is a short
+calibration on one H200 (two short finetuning jobs concurrently on the same
+GPU, measuring per-run memory and epoch time versus 1 worker/GPU); then I will
+choose 2 workers/GPU (~6.5 h) or fall back to 1 worker/GPU (~12.7 h).
+
+## Details
+
+<details>
+<summary>Technical details</summary>
+
+- **Current state (14:26 HKT)**: pretraining queue `running=10, pending=1`
+  (aspirin X20 tau1/tau2 + 8 salicylic arms running; 1 salicylic pending;
+  10 working GPUs = chem4a 4 + ai2a/ai2b/ai2c 2 each; chem4b free/untouched).
+  Salicylic arms are at step 400/5000 (~50 s/100 steps); expected pretraining
+  completion ~15:45 HKT (aspirin X20 arms finish ~15:05; the last salicylic
+  starts after the first slot frees and runs ~42 min).
+- **Calibration plan (~15:45–15:55 HKT)**: once all 18 desired pretraining
+  runs are DONE (final_model.pt + metrics.json), launch 2 short un-scored
+  finetuning jobs (aspirin is the memory worst case) concurrently on one GPU
+  with `WPG=2`, record peak GPU memory via nvidia-smi and epoch wall time;
+  compare to a single-worker epoch time. If memory is safe (<~120 GB total)
+  and throughput scales (target >~1.5x), launch the 300-run finetuning queue
+  with 2 workers/GPU (20 workers on 10 GPUs); otherwise use 1 worker/GPU.
+- Result and updated wall-time estimate will be recorded here, in
+  `exp_progress.md`/`progress/2026-12-23.md` and `exp_report.md`.
+
+</details>
+
+
+# User Message 14-26 HKT
+
+When you will check whether 2 workers / GPU is possible?
