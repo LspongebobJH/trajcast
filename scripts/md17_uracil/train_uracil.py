@@ -1,10 +1,17 @@
-"""Train TrajCast on MD17 uracil (conditional rollout setup) with wandb logging.
+"""Train TrajCast on an MD17 molecule (conditional rollout setup) with wandb logging.
 
+Defaults to uracil; pass ``--molecule <name>`` for other MD17 molecules.
 Writes config, tensorboard logs, checkpoints, trainer logs and wandb files under
 logs/trajcast_md17/<exp>/.
+
+With ``--no-save-checkpoints --no-save-final-model --eval-after-train`` (used
+for the multi-molecule sweep to save disk), no bulk model files are written:
+the best validation-loss weights are kept in memory and evaluated in-process,
+writing ``eval.json``.
 """
 
 import argparse
+import json
 import os
 import sys
 
@@ -13,12 +20,17 @@ import yaml
 
 from trajcast.model.training import Trainer
 
-ATOM_TYPE_MAPPER = {1: 0, 6: 1, 7: 2, 8: 3}
+from md17_splits import (
+    ATOM_TYPE_MAPPER,
+    finetune_transitions,
+    molecule_data_dir,
+)
 
 
 def build_config(args):
     exp_dir = os.path.join(args.log_root, args.exp)
     data_root = args.data_root
+    molecule = getattr(args, "molecule", "uracil")
     model_dict = {
         "precision": 32,
         "num_chem_elements": 4,
@@ -50,18 +62,29 @@ def build_config(args):
     }
     data_dict = {
         "root": data_root,
-        "name": "uracil_train",
+        "name": f"{molecule}_train",
         "cutoff_radius": 5.0,
         "files": ["train.extxyz"],
         "atom_type_mapper": ATOM_TYPE_MAPPER,
         "rename": True,
     }
-    subset_transitions = int(round(5000 * args.y / 100)) + 28
-    if subset_transitions < 5028:
+    meta_path = os.path.join(data_root, "meta.json")
+    with open(meta_path) as f:
+        meta = json.load(f)
+    train_meta = meta["splits"]["train"]
+    sample_interval = int(train_meta["sample_interval"])
+    full_transitions = int(train_meta["transitions"])
+    subset_transitions = finetune_transitions(args.y, sample_interval)
+    if subset_transitions > full_transitions:
+        raise ValueError(
+            f"Y={args.y} needs {subset_transitions} transitions but only "
+            f"{full_transitions} are available."
+        )
+    if subset_transitions < full_transitions:
         data_dict["subset_size"] = subset_transitions
     val_data_dict = {
         "root": data_root,
-        "name": "uracil_val",
+        "name": f"{molecule}_val",
         "cutoff_radius": 5.0,
         "files": ["val.extxyz"],
         "atom_type_mapper": ATOM_TYPE_MAPPER,
@@ -131,6 +154,10 @@ def build_config(args):
             "root": os.path.join(exp_dir, "checkpoints"),
             "interval": args.checkpoint_interval,
             "keep_latest": args.keep_latest_checkpoints,
+            "save": bool(getattr(args, "save_checkpoints", True)),
+            "save_final_model": bool(
+                getattr(args, "save_final_model", True)
+            ),
         },
         "wandb_settings": {
             "project": args.wandb_project,
@@ -152,6 +179,7 @@ def build_config(args):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--exp", required=True)
+    parser.add_argument("--molecule", default="uracil")
     parser.add_argument("--seed", type=int, default=100)
     parser.add_argument("--batch-size", type=int, default=128)
     parser.add_argument("--lr", type=float, default=1e-3)
@@ -172,8 +200,14 @@ def main():
     parser.add_argument("--min-lr", type=float, default=1e-6)
     parser.add_argument("--checkpoint-interval", type=int, default=100)
     parser.add_argument("--keep-latest-checkpoints", action="store_true")
+    parser.add_argument("--save-checkpoints", action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument("--save-final-model", action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument("--eval-after-train", action="store_true")
+    parser.add_argument("--eval-batch-size", type=int, default=128)
+    parser.add_argument("--test-pt", default=None)
+    parser.add_argument("--eval-out", default=None)
     parser.add_argument("--device", default="cuda:0")
-    parser.add_argument("--data-root", default="data/md17/trajcast_uracil")
+    parser.add_argument("--data-root", default=None)
     parser.add_argument("--log-root", default="logs/trajcast_md17")
     parser.add_argument("--wandb-project", default="trajcast_md17")
     parser.add_argument("--wandb-entity", default="mr_spongebob")
@@ -184,6 +218,8 @@ def main():
     args = parser.parse_args()
     if args.y <= 0 or args.y > 100:
         raise ValueError("y must be in (0, 100].")
+    if args.data_root is None:
+        args.data_root = molecule_data_dir(args.molecule)
 
     exp_dir = os.path.join(args.log_root, args.exp)
     os.makedirs(exp_dir, exist_ok=True)
@@ -204,12 +240,37 @@ def main():
     # restore the full training section in case dump_config_to_yaml mutated strings
     print(f"Saved effective config to {effective_config_path}", flush=True)
     print(
-        f"Experiment {args.exp}: seed={args.seed} batch={args.batch_size} lr={args.lr} "
-        f"epochs={args.epochs} y={args.y} "
+        f"Experiment {args.exp}: molecule={args.molecule} seed={args.seed} "
+        f"batch={args.batch_size} lr={args.lr} epochs={args.epochs} y={args.y} "
         f"pretrained_ckpt={args.pretrained_ckpt} device={args.device}",
         flush=True,
     )
     trainer.train()
+    if args.eval_after_train:
+        from evaluate_uracil import evaluate_model
+
+        if trainer.best_model_state is not None:
+            trainer.model.load_state_dict(trainer.best_model_state)
+            print(
+                f"Loaded best in-memory model from epoch {trainer.best_epoch}",
+                flush=True,
+            )
+        test_pt = args.test_pt or os.path.join(
+            args.data_root, f"test_{args.molecule}.pt"
+        )
+        print(f"Evaluating best model on {test_pt}", flush=True)
+        evaluate_model(
+            trainer.model,
+            test_pt,
+            exp_dir,
+            device=args.device,
+            out=args.eval_out,
+            batch_size=args.eval_batch_size,
+            checkpoint_label=(
+                f"in-memory best epoch {trainer.best_epoch}"
+            ),
+            save=True,
+        )
     print(f"Training finished for {args.exp}", flush=True)
 
 

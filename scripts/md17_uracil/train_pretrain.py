@@ -1,28 +1,43 @@
-"""Train TrajCast geometry-dynamics-coupling pretraining on MD17 uracil.
+"""Train TrajCast geometry-dynamics-coupling pretraining on an MD17 molecule.
 
+Defaults to uracil; pass ``--molecule <name>`` for other MD17 molecules.
 Writes config, logs, wandb files, metrics JSON and best/final checkpoints under
 logs/trajcast_pretrain/<exp>/. ``--tau`` and ``--v-scale`` are required: every
 experiment config writes them explicitly instead of relying on defaults.
 """
 
 import argparse
+import json
 import os
 
 import yaml
 
 from trajcast.model.pretraining import GeometryPretrainingTrainer
 
-ATOM_TYPE_MAPPER = {1: 0, 6: 1, 7: 2, 8: 3}
-TOTAL_TRAIN_FRAMES = 8026
+from md17_splits import (
+    ATOM_TYPE_MAPPER,
+    molecule_data_dir,
+    pretrain_prefix_frames,
+)
 
 
-def prefix_frames(x_percent: float) -> int:
-    return int(round(TOTAL_TRAIN_FRAMES * x_percent / 100.0))
+def total_train_frames(data_root: str) -> int:
+    meta_path = os.path.join(data_root, "meta.json")
+    with open(meta_path) as file:
+        meta = json.load(file)
+    return int(meta["splits"]["train"]["split_frames"])
+
+
+def prefix_frames(x_percent: float, total_frames: int = None) -> int:
+    return pretrain_prefix_frames(x_percent, total_frames)
 
 
 def build_config(args):
     exp_dir = os.path.join(args.log_root, args.exp)
-    n_frames = prefix_frames(args.x_percent)
+    molecule = getattr(args, "molecule", "uracil")
+    n_frames = pretrain_prefix_frames(
+        args.x_percent, total_train_frames(args.data_root)
+    )
     model_dict = {
         "precision": 32,
         "num_chem_elements": 4,
@@ -68,7 +83,7 @@ def build_config(args):
     }
     data_dict = {
         "root": args.data_root,
-        "name": "uracil_pretrain_train",
+        "name": f"{molecule}_pretrain_train",
         "cutoff_radius": 5.0,
         "files": ["pretrain_train.extxyz"],
         "atom_type_mapper": ATOM_TYPE_MAPPER,
@@ -77,7 +92,7 @@ def build_config(args):
     }
     val_data_dict = {
         "root": args.data_root,
-        "name": "uracil_val",
+        "name": f"{molecule}_val",
         "cutoff_radius": 5.0,
         "files": ["val.extxyz"],
         "atom_type_mapper": ATOM_TYPE_MAPPER,
@@ -104,12 +119,13 @@ def build_config(args):
             "dir": os.path.join(exp_dir, "wandb"),
             "mode": args.wandb_mode,
         },
-        "best_backbone_save_path": os.path.join(
-            exp_dir, "best_backbone.pt"
-        ),
         "model_save_path": os.path.join(exp_dir, "final_model.pt"),
         "metrics_save_path": os.path.join(exp_dir, "metrics.json"),
     }
+    if getattr(args, "save_best_backbone", True):
+        train_dict["best_backbone_save_path"] = os.path.join(
+            exp_dir, "best_backbone.pt"
+        )
     if args.scheduler == "cosine":
         train_dict["scheduler"] = ["CosineAnnealingLR"]
         train_dict["scheduler_settings"] = {
@@ -134,6 +150,7 @@ def build_config(args):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--exp", required=True)
+    parser.add_argument("--molecule", default="uracil")
     parser.add_argument("--x-percent", type=float, required=True)
     parser.add_argument("--tau", type=int, required=True)
     parser.add_argument("--v-scale", type=float, required=True)
@@ -157,8 +174,13 @@ def main():
     parser.add_argument("--max-grad-norm", type=float, default=1.0)
     parser.add_argument("--seed", type=int, default=100)
     parser.add_argument("--device", default="cuda:0")
-    parser.add_argument("--data-root", default="data/md17/trajcast_uracil")
+    parser.add_argument("--data-root", default=None)
     parser.add_argument("--log-root", default="logs/trajcast_pretrain")
+    parser.add_argument(
+        "--save-best-backbone",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+    )
     parser.add_argument("--wandb-project", default="trajcast_pretrain")
     parser.add_argument("--wandb-entity", default="mr_spongebob")
     parser.add_argument(
@@ -179,6 +201,8 @@ def main():
         raise ValueError("cosine_tmax must be positive.")
     if args.cosine_eta_min < 0:
         raise ValueError("cosine_eta_min must be non-negative.")
+    if args.data_root is None:
+        args.data_root = molecule_data_dir(args.molecule)
 
     exp_dir = os.path.join(args.log_root, args.exp)
     os.makedirs(exp_dir, exist_ok=True)
@@ -189,10 +213,12 @@ def main():
         yaml.safe_dump(config, file, sort_keys=False)
     print(f"Saved input config to {input_config_path}", flush=True)
     print(
-        f"Experiment {args.exp}: X={args.x_percent}% "
-        f"({prefix_frames(args.x_percent)} frames) tau={args.tau} "
-        f"v_scale={args.v_scale} steps={args.steps} "
+        f"Experiment {args.exp}: molecule={args.molecule} "
+        f"X={args.x_percent}% "
+        f"({pretrain_prefix_frames(args.x_percent, total_train_frames(args.data_root))} frames) "
+        f"tau={args.tau} v_scale={args.v_scale} steps={args.steps} "
         f"batch={args.batch_size} lr={args.lr} scheduler={args.scheduler} "
+        f"save_best_backbone={args.save_best_backbone} "
         f"seed={args.seed} workers={args.num_workers} "
         f"pin_memory={args.pin_memory} device={args.device}",
         flush=True,
