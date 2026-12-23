@@ -265,17 +265,14 @@ def cmd_status(args):
         counts = {}
         for name in ("pending", "running", "done", "failed"):
             d = os.path.join(qdir_abs, name)
-            counts[name] = (
-                len(
-                    [
-                        x
-                        for x in os.listdir(d)
-                        if x.endswith(".json")
-                    ]
+            if not os.path.isdir(d):
+                counts[name] = 0
+            elif name == "running":
+                counts[name] = len(os.listdir(d))
+            else:
+                counts[name] = len(
+                    [x for x in os.listdir(d) if x.endswith(".json")]
                 )
-                if os.path.isdir(d)
-                else 0
-            )
         print(f"{qdir_abs}: {counts}")
 
 
