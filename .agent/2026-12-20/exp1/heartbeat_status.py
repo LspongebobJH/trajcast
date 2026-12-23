@@ -44,7 +44,14 @@ def main():
     counts = {}
     for name in ("pending", "running", "done", "failed"):
         d = os.path.join(qdir, name)
-        counts[name] = len(os.listdir(d)) if os.path.isdir(d) else 0
+        if not os.path.isdir(d):
+            counts[name] = 0
+        elif name == "running":
+            counts[name] = len(os.listdir(d))
+        else:
+            counts[name] = len(
+                [x for x in os.listdir(d) if x.endswith(".json")]
+            )
     print(
         f"{datetime.now().strftime('%Y-%m-%d %H:%M:%S HKT')} "
         f"queue={os.path.basename(qdir)} {counts}"
